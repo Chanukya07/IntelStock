@@ -34,7 +34,7 @@ export function tipsForFill(state: GameState, fill: Fill, quotes: Record<string,
     } else if (fill.realized < 0) {
       tips.push({
         title: "Loss locked in",
-        body: `Selling below your buy price made the loss of ${rupees(Math.abs(fill.realized))} real. That's sometimes the right call. A stop-loss order decides your exit price in advance, so one loss stays small.`,
+        body: `Selling below your buy price made the loss of ${rupees(Math.abs(fill.realized))} real. That's sometimes the right call. A stop-loss order sets your exit point in advance, which helps keep one loss small. In a fast fall it can sell below your trigger.`,
       });
     }
   }
@@ -43,7 +43,7 @@ export function tipsForFill(state: GameState, fill: Fill, quotes: Record<string,
     if (q && q.changePct > 3) {
       tips.push({
         title: "Chasing a jump?",
-        body: `${sym} was already up ${pct(q.changePct)} today when you bought. Big one-day jumps often cool off. Buying after a rally is called "chasing". Ask yourself why you'd buy it on a quiet day too.`,
+        body: `${sym} was already up ${pct(q.changePct)} today when you bought. A big one-day jump doesn't tell you what happens next. Buying after a rally is called "chasing". Ask yourself why you'd buy it on a quiet day too.`,
       });
     }
     // First stock in a sector: this is the only holding in that sector, and it's a fresh position.
@@ -61,7 +61,7 @@ export function tipsForFill(state: GameState, fill: Fill, quotes: Record<string,
     if (q && q.changePct < -2 && !hasStopFor(state, sym)) {
       tips.push({
         title: "Think about a stop-loss",
-        body: `${sym} is down ${Math.abs(q.changePct).toFixed(2)}% today. If it keeps falling, a stop-loss order sells for you at a price you choose, so the loss can't grow without limit.`,
+        body: `${sym} is down ${Math.abs(q.changePct).toFixed(2)}% today. If it keeps falling, a stop-loss order sells for you once the price falls to a trigger you choose. That helps limit the loss, though in a fast fall it can sell below your trigger.`,
       });
     }
   }
@@ -71,7 +71,7 @@ export function tipsForFill(state: GameState, fill: Fill, quotes: Record<string,
     if (weight > 0.2) {
       tips.push({
         title: "Big bet on one stock",
-        body: `${sym} is now about ${Math.round(weight * 100)}% of your portfolio. If it drops 10%, your whole portfolio drops about ${Math.round(weight * 10)}%. Many investors keep one stock under 10 to 20%.`,
+        body: `${sym} is now about ${Math.round(weight * 100)}% of your portfolio. If it drops 10%, your whole portfolio drops about ${Math.round(weight * 10)}%. Many investors avoid putting more than 20–25% of their money in one stock.`,
       });
     }
   }
@@ -79,7 +79,7 @@ export function tipsForFill(state: GameState, fill: Fill, quotes: Record<string,
   if (value < 2000) {
     tips.push({
       title: "Small trades and charges",
-      body: `This trade was only ${rupees(value, 0)}. In real life, brokers often charge a minimum fee per order, so charges can eat a big slice of small trades. Fewer, well-thought-out trades usually cost less.`,
+      body: `This trade was only ${rupees(value, 0)}. In real life, some charges are a fixed amount per order, not a percentage, so they take a bigger slice of a small trade. Fewer, well-thought-out trades usually cost less.`,
     });
   }
 
@@ -129,7 +129,7 @@ export function portfolioReview(state: GameState, quotes: Record<string, Quote>,
     out.push({
       tone: "warn",
       title: `${biggest.sym} is a big chunk`,
-      body: `${biggest.sym} is about ${Math.round(biggest.w * 100)}% of your portfolio. If that one company has bad news, you feel it a lot. Spreading out lowers that risk.`,
+      body: `${biggest.sym} is about ${Math.round(biggest.w * 100)}% of your portfolio. If that one company has bad news, you feel it a lot. Many investors avoid putting more than 20–25% of their money in one stock. Spreading out lowers that risk.`,
     });
   }
   const topSector = Object.entries(sectorValue).sort((a, b) => b[1] - a[1])[0];
@@ -174,7 +174,7 @@ export function portfolioReview(state: GameState, quotes: Record<string, Quote>,
     const nifty = ((n1 - n0) / n0) * 100;
     const diff = sum.returnPct - nifty;
     if (Math.abs(diff) < 0.1) {
-      out.push({ tone: "info", title: "Level with the Nifty 50", body: `Your return is ${pct(sum.returnPct)}, about the same as the Nifty 50's ${pct(nifty)} since you started. An index fund would have done the same with less effort.` });
+      out.push({ tone: "info", title: "Level with the Nifty 50", body: `Your return is ${pct(sum.returnPct)}, about the same as the Nifty 50's ${pct(nifty)} since you started. An index fund would have done about the same with less effort.` });
     } else if (diff > 0) {
       out.push({ tone: "good", title: "Ahead of the Nifty 50", body: `You're at ${pct(sum.returnPct)} vs the Nifty 50's ${pct(nifty)} since you started. Nice! Remember that short-term wins can include luck.` });
     } else {
@@ -195,7 +195,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What is the Nifty 50?",
-    a: "The Nifty 50 is an index of 50 large companies listed on the NSE (National Stock Exchange). Its value goes up or down with those companies' prices, so people use it as a quick read on how the Indian market is doing. You can compare your return with it in this game.",
+    a: "The Nifty 50 is an index of 50 large companies listed on the NSE (National Stock Exchange), weighted by size. Its value goes up or down with those companies' prices, with the biggest ones counting most. People use it as a quick read on how large Indian companies are doing. You can compare your return with it in this game.",
   },
   {
     q: "What is a limit order?",
@@ -203,7 +203,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What is a stop-loss?",
-    a: "A stop-loss is a sell order that waits below the current price. If the price falls to your trigger, it sells, so a loss can't keep growing. Example: you bought at ₹1,000 and set a stop at ₹920. If the price drops to ₹920, your shares are sold.",
+    a: "A stop-loss is a sell order that waits below the current price. If the price falls to your trigger, it sells at the next available price. That helps limit a loss, but it can't cap it exactly: in a fast fall, or if the price opens below your trigger, the sale can happen lower. Example: you bought at ₹1,000 and set a stop at ₹920. If the price drops to ₹920, your shares are sold at about ₹920, or lower in a fast fall.",
   },
   {
     q: "Why did my order not fill?",

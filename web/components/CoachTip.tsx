@@ -1,20 +1,15 @@
 "use client";
-// Coach tip shown right after a trade on this stock.
+// Coach tip shown right after a fill, about that one fill.
 import { useMemo, useState } from "react";
 import { useGame } from "@/components/GameProvider";
 import { tipsForFill } from "@/lib/coach";
 import styles from "./CoachTab.module.css";
 
-export default function CoachTip({ symbol }: { symbol: string }) {
-  const { state, quotes, lastFill } = useGame();
+export default function CoachTip({ fillId }: { fillId: string }) {
+  const { state, quotes } = useGame();
   const [hidden, setHidden] = useState<string | null>(null);
 
-  const fill = useMemo(() => {
-    if (!lastFill || lastFill.symbol !== symbol) return null;
-    // fills are newest first: prefer the exact fill, else the latest for this symbol
-    return state.fills.find((f) => f.symbol === symbol && f.at === lastFill.at)
-      ?? state.fills.find((f) => f.symbol === symbol) ?? null;
-  }, [lastFill, symbol, state.fills]);
+  const fill = useMemo(() => state.fills.find((f) => f.id === fillId) ?? null, [fillId, state.fills]);
 
   // Work out tips once per fill, so they don't jump around as prices tick.
   const tips = useMemo(() => (fill ? tipsForFill(state, fill, quotes) : []),

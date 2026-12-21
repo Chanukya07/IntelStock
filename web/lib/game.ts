@@ -4,11 +4,12 @@ import { STOCK_BY_SYMBOL } from "./stocks";
 import type { Quote } from "./types";
 import { LESSON_IDS } from "./lessonMeta";
 import { istDate } from "./marketHours";
+import { rupees } from "./format";
 
 export const START_CASH = 1_000_000;          // ₹10 lakh
 export const CHARGE_RATE = 0.001;             // 0.1% per trade, a simple stand-in for real charges
 export const MAX_QTY = 100_000;
-export const DAILY_TRADE_XP_CAP = 10;          // trades per day that earn XP
+export const DAILY_TRADE_XP_CAP = 3;           // trades per day that earn XP
 export const XP = { visit: 10, trade: 15, lesson: 40, perfectQuiz: 20 } as const;
 
 export type Side = "buy" | "sell";
@@ -19,12 +20,14 @@ export interface PendingOrder {
   id: string; symbol: string; side: Side; kind: OrderKind; qty: number;
   price: number | null;      // limit price or stop trigger
   placedAt: number; amo: boolean;
+  refPrice?: number;         // last price when the order was placed (reserves cash if no quote later)
 }
 export interface Fill {
   id: string; symbol: string; side: Side; kind: OrderKind; qty: number;
   price: number; charges: number; at: number;
   practice: boolean;         // filled at last price while the market was closed
   realized: number | null;   // profit or loss on a sell, after charges
+  waited?: boolean;          // true only for fills made by processPending (the order waited)
 }
 export interface Stats {
   limitPlaced: number; stopPlaced: number; amoPlaced: number;
@@ -53,6 +56,7 @@ export interface GameState {
 export type GameEvent =
   | { type: "visit" }
   | { type: "tutorial_start" }
+  | { type: "tutorial_dismiss" }
   | { type: "stock_selected"; symbol: string }
   | { type: "chart_viewed"; symbol: string }
   | { type: "portfolio_opened" }
@@ -87,40 +91,110 @@ export function initialState(now: number): GameState {
   };
 }
 
-/** Parse saved JSON; anything malformed starts a fresh game. */
+/** Parse saved JSON; anything malformed starts a fresh game. Bad entries inside a good save are dropped. Never throws. */
 export function loadState(raw: string | null, now: number): GameState {
   if (!raw) return initialState(now);
   try {
     const s = JSON.parse(raw) as Partial<GameState> | null;
-    const isObj = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
     if (!isObj(s) || s!.version !== 1 || typeof s!.cash !== "number" || !Number.isFinite(s!.cash) || !isObj(s!.holdings)) {
       return initialState(now);
     }
     const base = initialState(now);
     const v = s as Partial<GameState>;
+
+    const holdings: GameState["holdings"] = {};
+    for (const [sym, h] of Object.entries(v.holdings as Record<string, unknown>)) {
+      if (!Object.hasOwn(STOCK_BY_SYMBOL, sym) || !isObj(h)) continue;
+      const x = h as Partial<Holding>;
+      if (!isFiniteNum(x.qty) || x.qty <= 0 || !isFiniteNum(x.avg) || x.avg <= 0) continue;
+      holdings[sym] = isFiniteNum(x.firstBought) ? (x as Holding) : { ...(x as Holding), firstBought: now };
+    }
+
+    const missions = isObj(v.missions) && typeof v.missions!.date === "string" && Array.isArray(v.missions!.done)
+      ? { date: v.missions!.date, done: v.missions!.done.filter((d): d is string => typeof d === "string") }
+      : base.missions;
+    const streak = isObj(v.streak) && typeof v.streak!.last === "string" && isFiniteNum(v.streak!.count) && v.streak!.count >= 0
+      ? v.streak! : base.streak;
+
+    const t = isObj(v.tutorial) ? (v.tutorial as Partial<GameState["tutorial"]>) : {};
+    const tutorial = {
+      step: isFiniteNum(t.step) ? t.step : base.tutorial.step,
+      done: typeof t.done === "boolean" ? t.done : base.tutorial.done,
+      dismissed: typeof t.dismissed === "boolean" ? t.dismissed : base.tutorial.dismissed,
+    };
+    const b = isObj(v.benchmark) ? (v.benchmark as Partial<GameState["benchmark"]>) : {};
+    const benchmark = {
+      niftyStart: isFiniteNum(b.niftyStart) && b.niftyStart > 0 ? b.niftyStart : null,
+      startedAt: isFiniteNum(b.startedAt) ? b.startedAt : null,
+    };
+
+    const stats = { ...base.stats } as Stats;
+    const vs = isObj(v.stats) ? (v.stats as Record<string, unknown>) : {};
+    for (const k of Object.keys(base.stats) as (keyof Stats)[]) {
+      const val = vs[k];
+      if (k === "tradeXpDate") { if (typeof val === "string") stats.tradeXpDate = val; }
+      else if (isFiniteNum(val)) (stats as unknown as Record<string, number>)[k] = val;
+    }
+
+    const badges: GameState["badges"] = {};
+    if (isObj(v.badges)) for (const [id, at] of Object.entries(v.badges as Record<string, unknown>)) if (isFiniteNum(at)) badges[id] = at;
+    const lessonsDone: GameState["lessonsDone"] = {};
+    if (isObj(v.lessonsDone)) {
+      for (const [id, l] of Object.entries(v.lessonsDone as Record<string, unknown>)) {
+        const x = l as Partial<GameState["lessonsDone"][string]>;
+        if (isObj(l) && isFiniteNum(x.at) && isFiniteNum(x.score) && isFiniteNum(x.total)) lessonsDone[id] = x as GameState["lessonsDone"][string];
+      }
+    }
+
     return {
-      ...base, ...v,
-      holdings: v.holdings as GameState["holdings"],
-      pending: Array.isArray(v.pending) ? v.pending : [],
-      fills: Array.isArray(v.fills) ? v.fills : [],
-      badges: isObj(v.badges) ? (v.badges as GameState["badges"]) : {},
-      lessonsDone: isObj(v.lessonsDone) ? (v.lessonsDone as GameState["lessonsDone"]) : {},
-      realizedTotal: typeof v.realizedTotal === "number" && Number.isFinite(v.realizedTotal) ? v.realizedTotal : 0,
-      xp: typeof v.xp === "number" && Number.isFinite(v.xp) ? v.xp : 0,
-      nextId: typeof v.nextId === "number" && Number.isFinite(v.nextId) ? v.nextId : base.nextId,
-      stats: (() => {
-        const st = { ...base.stats, ...(isObj(v.stats) ? v.stats : {}) };
-        if (typeof st.riskReviews !== "number" || !Number.isFinite(st.riskReviews)) st.riskReviews = 0;
-        return st;
-      })(),
-      tutorial: { ...base.tutorial, ...(isObj(v.tutorial) ? v.tutorial : {}) },
-      benchmark: { ...base.benchmark, ...(isObj(v.benchmark) ? v.benchmark : {}) },
-      missions: isObj(v.missions) && Array.isArray(v.missions!.done) ? v.missions! : base.missions,
-      streak: isObj(v.streak) ? v.streak! : base.streak,
+      ...base,
+      createdAt: isFiniteNum(v.createdAt) ? v.createdAt : base.createdAt,
+      cash: v.cash as number,
+      holdings,
+      pending: Array.isArray(v.pending) ? v.pending.filter(validPending) : [],
+      fills: Array.isArray(v.fills) ? v.fills.filter(validFill) : [],
+      badges,
+      lessonsDone,
+      realizedTotal: isFiniteNum(v.realizedTotal) ? v.realizedTotal : 0,
+      xp: isFiniteNum(v.xp) ? v.xp : 0,
+      nextId: isFiniteNum(v.nextId) ? v.nextId : base.nextId,
+      stats,
+      tutorial,
+      benchmark,
+      missions,
+      streak,
     };
   } catch {
     return initialState(now);
   }
+}
+
+function isObj(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+function isFiniteNum(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v);
+}
+const isSide = (v: unknown): v is Side => v === "buy" || v === "sell";
+const isKind = (v: unknown): v is OrderKind => v === "market" || v === "limit" || v === "stop";
+
+function validPending(o: unknown): o is PendingOrder {
+  if (!isObj(o)) return false;
+  const x = o as Partial<PendingOrder>;
+  return typeof x.id === "string" && typeof x.symbol === "string" && isSide(x.side) && isKind(x.kind)
+    && isFiniteNum(x.qty) && x.qty > 0
+    && (x.kind === "market" ? x.price === null || x.price === undefined : isFiniteNum(x.price) && x.price > 0)
+    && isFiniteNum(x.placedAt) && typeof x.amo === "boolean"
+    && (x.refPrice === undefined || (isFiniteNum(x.refPrice) && x.refPrice > 0));
+}
+
+function validFill(f: unknown): f is Fill {
+  if (!isObj(f)) return false;
+  const x = f as Partial<Fill>;
+  return typeof x.id === "string" && typeof x.symbol === "string" && isSide(x.side) && isKind(x.kind)
+    && isFiniteNum(x.qty) && x.qty > 0 && isFiniteNum(x.price) && isFiniteNum(x.charges) && isFiniteNum(x.at)
+    && typeof x.practice === "boolean" && (x.realized === null || isFiniteNum(x.realized))
+    && (x.waited === undefined || typeof x.waited === "boolean");
 }
 
 // ---------- money helpers ----------
@@ -131,7 +205,7 @@ export const chargesFor = (value: number) => round2(value * CHARGE_RATE);
 /** Cash promised to waiting buy orders. */
 export function reservedCash(s: GameState, quotes: Record<string, Quote> = {}): number {
   return round2(s.pending.filter((o) => o.side === "buy").reduce((sum, o) => {
-    const px = o.price ?? quotes[o.symbol]?.price ?? 0;
+    const px = o.price ?? quotes[o.symbol]?.price ?? o.refPrice ?? 0;
     const value = o.qty * px;
     return sum + value + chargesFor(value);
   }, 0));
@@ -181,7 +255,7 @@ function wouldFill(o: { side: Side; kind: OrderKind; price: number | null }, px:
   return o.side === "sell" && px <= o.price;
 }
 
-function execute(s: GameState, symbol: string, side: Side, kind: OrderKind, qty: number, price: number, practice: boolean, now: number):
+function execute(s: GameState, symbol: string, side: Side, kind: OrderKind, qty: number, price: number, practice: boolean, now: number, waited = false):
   { state: GameState; fill?: Fill; error?: string } {
   const value = round2(qty * price);
   const charges = chargesFor(value);
@@ -191,8 +265,10 @@ function execute(s: GameState, symbol: string, side: Side, kind: OrderKind, qty:
     if (value + charges > s.cash + 1e-6) return { state: s, error: "Not enough cash for this order." };
     const h = holdings[symbol];
     const newQty = (h?.qty ?? 0) + qty;
-    const avg = h ? (h.qty * h.avg + qty * price) / newQty : price;
-    holdings[symbol] = { qty: newQty, avg: round2(avg), firstBought: h?.firstBought ?? now };
+    // Average cost includes buy charges and is kept unrounded, so realized + unrealized = total P&L.
+    // Round only for display.
+    const avg = ((h ? h.qty * h.avg : 0) + value + charges) / newQty;
+    holdings[symbol] = { qty: newQty, avg, firstBought: h?.firstBought ?? now };
     cash = round2(cash - value - charges);
   } else {
     const h = holdings[symbol];
@@ -204,6 +280,7 @@ function execute(s: GameState, symbol: string, side: Side, kind: OrderKind, qty:
     cash = round2(cash + value - charges);
   }
   const fill: Fill = { id: `F${s.nextId}`, symbol, side, kind, qty, price: round2(price), charges, at: now, practice, realized };
+  if (waited) fill.waited = true;
   return {
     state: { ...s, cash, holdings, realizedTotal, fills: [fill, ...s.fills].slice(0, 500), nextId: s.nextId + 1 },
     fill,
@@ -224,6 +301,7 @@ export function placeOrder(s: GameState, req: OrderRequest, ctx: OrderContext): 
   }
   const px = ctx.quote?.price;
   if (req.kind === "market" && px == null) return fail("No price for this stock right now. Try again in a moment.");
+  if (req.kind === "stop" && px != null && (price as number) >= px) return fail(`Set the trigger below the current price (${rupees(px)}).`);
 
   if (req.side === "sell") {
     const owned = s.holdings[req.symbol]?.qty ?? 0;
@@ -248,6 +326,7 @@ export function placeOrder(s: GameState, req: OrderRequest, ctx: OrderContext): 
     id: `O${s.nextId}`, symbol: req.symbol, side: req.side, kind: req.kind, qty, price,
     placedAt: ctx.now, amo: !ctx.marketOpen,
   };
+  if (px != null && Number.isFinite(px) && px > 0) pending.refPrice = px;
   return {
     ok: true, pending,
     state: { ...s, pending: [...s.pending, pending], nextId: s.nextId + 1 },
@@ -267,11 +346,13 @@ export function processPending(s: GameState, quotes: Record<string, Quote>, mark
   const events: GameEvent[] = [];
   const notes: Note[] = [];
   for (const o of s.pending) {
-    const px = quotes[o.symbol]?.price;
-    if (px == null || !wouldFill(o, px)) continue;
+    const q = quotes[o.symbol];
+    if (!q || q.stale === true) continue;    // never fill on a price the server could not refresh
+    const px = q.price;
+    if (px == null || !Number.isFinite(px) || !wouldFill(o, px)) continue;
     const without = { ...state, pending: state.pending.filter((p) => p.id !== o.id) };
     const newSector = o.side === "buy" && !sectorsHeld(without).has(STOCK_BY_SYMBOL[o.symbol]?.sector ?? "");
-    const r = execute(without, o.symbol, o.side, o.kind, o.qty, px, false, now);
+    const r = execute(without, o.symbol, o.side, o.kind, o.qty, px, false, now, true);
     if (r.error || !r.fill) {
       state = without;
       notes.push({ kind: "error", text: `Cancelled your ${o.side} order for ${o.symbol}: ${r.error}` });
@@ -294,10 +375,10 @@ export const LEVELS = [
   { xp: 450, title: "Chart Reader" },
   { xp: 700, title: "Smart Investor" },
   { xp: 1000, title: "Risk Manager" },
-  { xp: 1400, title: "Portfolio Builder" },
-  { xp: 1900, title: "Market Analyst" },
-  { xp: 2500, title: "Pro Trader" },
-  { xp: 3200, title: "Market Master" },
+  { xp: 1500, title: "Portfolio Builder" },
+  { xp: 2200, title: "Market Analyst" },
+  { xp: 3200, title: "Pro Trader" },
+  { xp: 4500, title: "Market Master" },
 ];
 export function levelFor(xp: number) {
   let i = 0;
@@ -346,7 +427,7 @@ function missionHit(id: string, ev: GameEvent): boolean {
     case "sell": return ev.type === "trade" && ev.fill.side === "sell";
     case "limit": return ev.type === "order_placed" && ev.kind === "limit";
     case "stop": return ev.type === "order_placed" && ev.kind === "stop";
-    case "lesson": return ev.type === "lesson_done";
+    case "lesson": return ev.type === "lesson_done" && ev.score > 0;
     case "chart": return ev.type === "chart_viewed";
     case "coach": return ev.type === "coach_used";
     case "newsector": return ev.type === "trade" && ev.fill.side === "buy" && ev.newSector;
@@ -359,7 +440,7 @@ function missionHit(id: string, ev: GameEvent): boolean {
 
 export const TUTORIAL_STEPS = [
   { title: "Your first trade", body: "You have ₹10 lakh of practice money. Let's buy your first stock together. Nothing here is real money." },
-  { title: "Pick a company", body: "Open the Market tab and tap a company you know. TCS or ITC are good first picks." },
+  { title: "Pick a company", body: "Open the Market tab and tap a company whose products or services you know. Any stock works for practice." },
   { title: "Place the order", body: "Look at the chart, then enter a small quantity like 5 shares and press Buy." },
   { title: "Check your portfolio", body: "Open the Portfolio tab to see your shares, what you paid and your profit or loss." },
 ];
@@ -375,19 +456,19 @@ export const BADGES: BadgeDef[] = [
   { id: "diversified", name: "Diversified", icon: "🧺", desc: "Own stocks from 3 different sectors", xp: 60 },
   { id: "five_stocks", name: "Collector", icon: "🗂️", desc: "Own 5 different stocks at once", xp: 60 },
   { id: "profit_taker", name: "Profit Taker", icon: "💰", desc: "Sell shares for a profit", xp: 50 },
-  { id: "limit_pro", name: "Patient Buyer", icon: "⏳", desc: "Get a limit order filled", xp: 50 },
+  { id: "limit_pro", name: "Patient Buyer", icon: "⏳", desc: "Get a waiting limit order filled", xp: 50 },
   { id: "safety_first", name: "Safety First", icon: "🛡️", desc: "Place a stop-loss order", xp: 40 },
-  { id: "planner", name: "Night Planner", icon: "🌙", desc: "Place an order while the market is closed", xp: 30 },
+  { id: "planner", name: "Night Planner", icon: "🌙", desc: "Queue an order for the next market open (untick Practice fill)", xp: 30 },
   { id: "scholar", name: "Scholar", icon: "📚", desc: "Finish 3 lessons", xp: 60 },
   { id: "graduate", name: "Graduate", icon: "🎓", desc: "Finish every lesson", xp: 150 },
   { id: "quiz_ace", name: "Quiz Ace", icon: "🧠", desc: "Get a perfect score in 3 quizzes", xp: 80 },
   { id: "streak3", name: "On a Roll", icon: "🔥", desc: "Play 3 days in a row", xp: 60 },
   { id: "streak7", name: "Habit Builder", icon: "📅", desc: "Play 7 days in a row", xp: 150 },
   { id: "hodl", name: "Steady Hands", icon: "🪨", desc: "Hold a stock for 7 days", xp: 80 },
-  { id: "beat_nifty", name: "Beat the Nifty", icon: "🏆", desc: "Have a better return than the Nifty 50 since you started", xp: 120 },
-  { id: "ten_percent", name: "Up 10%", icon: "🚀", desc: "Grow your portfolio to ₹11 lakh", xp: 200 },
+  { id: "beat_nifty", name: "Beat the Nifty", icon: "🏆", desc: "Beat the Nifty 50's return after 7+ days, with at least half your money in stocks", xp: 120 },
+  { id: "ten_percent", name: "Up 10%", icon: "🚀", desc: "Grow your portfolio to ₹11 lakh", xp: 60 },
   { id: "risk_aware", name: "Risk Aware", icon: "📉", desc: "Open your portfolio's risk report", xp: 40 },
-  { id: "steady_hand", name: "Steady Hand", icon: "⚖️", desc: "Finish the risk lesson and hold 3+ stocks with none above 40% of your holdings", xp: 80 },
+  { id: "steady_hand", name: "Balanced Builder", icon: "⚖️", desc: "Finish the risk lesson and hold 3+ stocks with none above 40% of your holdings", xp: 80 },
 ];
 const BADGE_BY_ID = Object.fromEntries(BADGES.map((b) => [b.id, b]));
 
@@ -406,7 +487,7 @@ function earnedNow(s: GameState, now: number, market?: { quotes: Record<string, 
   if (sectorsHeld(s).size >= 3) ids.push("diversified");
   if (Object.keys(s.holdings).length >= 5) ids.push("five_stocks");
   if (s.fills.some((f) => f.side === "sell" && (f.realized ?? 0) > 0)) ids.push("profit_taker");
-  if (s.fills.some((f) => f.kind === "limit")) ids.push("limit_pro");
+  if (s.fills.some((f) => f.kind === "limit" && f.waited === true)) ids.push("limit_pro");
   if (s.stats.stopPlaced > 0) ids.push("safety_first");
   if (s.stats.amoPlaced > 0) ids.push("planner");
   if (Object.keys(s.lessonsDone).length >= 3) ids.push("scholar");
@@ -424,10 +505,13 @@ function earnedNow(s: GameState, now: number, market?: { quotes: Record<string, 
     if (sum.priced && s.fills.length > 0) {
       if (sum.total >= START_CASH * 1.1) ids.push("ten_percent");
       const n0 = s.benchmark.niftyStart, n1 = market.index?.price;
-      if (n0 && n1 && Object.keys(s.holdings).length > 0) {
+      // Only counts with at least half the portfolio in stocks (sitting in cash isn't beating the index)
+      // and after the game has run 7+ days, so one lucky day doesn't count.
+      const invested = sum.total > 0 && sum.holdingsValue >= 0.5 * sum.total;
+      const age = now - Math.max(s.createdAt, s.benchmark.startedAt ?? s.createdAt);
+      if (n0 && n1 && invested && s.benchmark.startedAt && age >= 7 * 86_400_000) {
         const nifty = ((n1 - n0) / n0) * 100;
-        // Must be ahead by a little, after at least a day, so one lucky tick doesn't count.
-        if (sum.returnPct > nifty + 0.1 && s.benchmark.startedAt && now - s.benchmark.startedAt > 86_400_000) ids.push("beat_nifty");
+        if (sum.returnPct > nifty + 0.1) ids.push("beat_nifty");
       }
     }
   }
@@ -476,8 +560,17 @@ export function applyEvent(s0: GameState, ev: GameEvent, now: number): { state: 
       }
       break;
     }
-    case "tutorial_start":
-      if (!s.tutorial.done && s.tutorial.step === 0) s = { ...s, tutorial: { ...s.tutorial, step: 1, dismissed: false } };
+    case "tutorial_start": {
+      let step = s.tutorial.step;
+      if (!s.tutorial.done) {
+        if (s.fills.length > 0) step = Math.max(step, 3);   // already traded: go straight to "Check your portfolio"
+        else if (step === 0) step = 1;
+      }
+      if (step !== s.tutorial.step || s.tutorial.dismissed) s = { ...s, tutorial: { ...s.tutorial, step, dismissed: false } };
+      break;
+    }
+    case "tutorial_dismiss":
+      if (!s.tutorial.dismissed) s = { ...s, tutorial: { ...s.tutorial, dismissed: true } };
       break;
     case "stock_selected":
       if (!s.tutorial.done && s.tutorial.step === 1) s = { ...s, tutorial: { ...s.tutorial, step: 2 } };
@@ -489,7 +582,7 @@ export function applyEvent(s0: GameState, ev: GameEvent, now: number): { state: 
       s = { ...s, stats: { ...s.stats, coachUsed: s.stats.coachUsed + 1 } };
       break;
     case "portfolio_opened":
-      if (!s.tutorial.done && s.tutorial.step === 3) {
+      if (!s.tutorial.done && s.tutorial.step === 3 && s.fills.length > 0) {
         s = { ...s, tutorial: { ...s.tutorial, step: 4, done: true } };
         s = addXp(s, TUTORIAL_XP, "Guided first trade complete", notes);
       }
@@ -511,17 +604,19 @@ export function applyEvent(s0: GameState, ev: GameEvent, now: number): { state: 
       if (ev.kind === "stop") st.stopPlaced++;
       if (ev.amo) st.amoPlaced++;
       s = { ...s, stats: st };
-      if (!s.tutorial.done && (s.tutorial.step === 1 || s.tutorial.step === 2)) s = { ...s, tutorial: { ...s.tutorial, step: 3 } };
       break;
     }
     case "trade": {
       const st = { ...s.stats };
       if (st.tradeXpDate !== today) { st.tradeXpDate = today; st.tradeXpCount = 0; }
-      const earns = st.tradeXpCount < DAILY_TRADE_XP_CAP;
+      // Selling shares bought the same IST day earns no trade XP (no XP for quick in-and-out flips).
+      const sameDayFlip = ev.fill.side === "sell" && s.fills.some((f) =>
+        f.side === "buy" && f.symbol === ev.fill.symbol && f.id !== ev.fill.id && istDate(f.at) === today);
+      const earns = !sameDayFlip && st.tradeXpCount < DAILY_TRADE_XP_CAP;
       if (earns) st.tradeXpCount++;
       s = { ...s, stats: st };
       if (earns) s = addXp(s, XP.trade, ev.fill.side === "buy" ? `Bought ${ev.fill.symbol}` : `Sold ${ev.fill.symbol}`, notes);
-      if (!s.tutorial.done && (s.tutorial.step === 1 || s.tutorial.step === 2)) s = { ...s, tutorial: { ...s.tutorial, step: 3 } };
+      if (!s.tutorial.done && s.tutorial.step <= 2) s = { ...s, tutorial: { ...s.tutorial, step: 3 } };
       break;
     }
     case "risk_reviewed": {

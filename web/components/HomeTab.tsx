@@ -15,7 +15,7 @@ import styles from "./HomeTab.module.css";
 const BADGE_BY_ID = Object.fromEntries(BADGES.map((b) => [b.id, b]));
 
 export default function HomeTab() {
-  const { state, quotes, index, market, priceError, setTab, selectStock, reset } = useGame();
+  const { state, quotes, index, market, priceError, setTab, selectStock, reset, tutorialHidden } = useGame();
 
   const summary = portfolioSummary(state, quotes);
   const gain = summary.total - START_CASH;
@@ -27,6 +27,7 @@ export default function HomeTab() {
   const n1 = index?.price ?? null;
   const niftyPct = n0 && n1 ? ((n1 - n0) / n0) * 100 : null;
   const lead = niftyPct == null ? null : summary.returnPct - niftyPct;
+  const hasHoldings = Object.keys(state.holdings).length > 0;
 
   // Missions (reset at midnight IST)
   const today = istDate(Date.now());
@@ -53,15 +54,15 @@ export default function HomeTab() {
 
   return (
     <div className="stack">
-      <TutorialCard />
-
       <section className={styles.hero}>
-        <h1 className={styles.heroTitle}>Learn the stock market by playing 🎮</h1>
+        <h2 className={styles.heroTitle}>Learn the stock market by playing 🎮</h2>
         <p className="muted">
-          You have <strong className={styles.gold}>₹10 lakh</strong> of practice money to trade real NSE stocks at live prices.
+          You have <strong className={styles.gold}>₹10 lakh</strong> of practice money to trade real NSE stocks at real market prices (may be delayed by a few minutes).
           No real money, no real risk. Just learning.
         </p>
       </section>
+
+      {!tutorialHidden && <TutorialCard />}
 
       <div className="grid-2">
         {/* Portfolio value */}
@@ -102,7 +103,8 @@ export default function HomeTab() {
                 </div>
               </div>
               <p className="small">
-                {lead != null && lead > 0.005 ? <>🏆 You're ahead of the market by <strong className="up">{lead.toFixed(2)}%</strong>.</>
+                {!hasHoldings ? <>Buy stocks to race the Nifty.</>
+                  : lead != null && lead > 0.005 ? <>🏆 You're ahead of the market by <strong className="up">{lead.toFixed(2)}%</strong>.</>
                   : lead != null && lead < -0.005 ? <>The market is ahead by <strong className="down">{Math.abs(lead).toFixed(2)}%</strong>. Keep learning!</>
                   : <>You and the market are level right now.</>}
               </p>
@@ -216,7 +218,7 @@ export default function HomeTab() {
         <div className={styles.quick}>
           <button className={`card ${styles.quickBtn}`} onClick={() => setTab("market")}>
             <span className={styles.quickIcon} aria-hidden>📈</span>
-            <span><strong>Explore market</strong><br /><span className="small muted">Browse live stock prices</span></span>
+            <span><strong>Explore market</strong><br /><span className="small muted">Browse stock prices</span></span>
           </button>
           <button className={`card ${styles.quickBtn}`} onClick={() => setTab("learn")}>
             <span className={styles.quickIcon} aria-hidden>📚</span>

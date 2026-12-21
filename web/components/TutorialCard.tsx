@@ -1,28 +1,38 @@
 "use client";
 // The guided first trade. Reads state.tutorial from the engine and nudges the
-// player to the right tab for each step. "Skip for now" hides it for this page
-// session only; it never changes the saved game.
-import { useState, type ReactNode } from "react";
+// player to the right tab for each step. "Skip for now" / "Hide" saves the choice
+// (tutorial.dismissed) through hideTutorial(); showTutorial() brings it back.
+// `compact` renders a one-line "Step N: …" banner (used at the top of the Market tab).
+import type { ReactNode } from "react";
 import { useGame } from "@/components/GameProvider";
 import { TUTORIAL_STEPS, TUTORIAL_XP } from "@/lib/game";
 import styles from "./HomeTab.module.css";
+import own from "./TutorialCard.module.css";
 
-// Lives for the page session, so the card stays hidden when switching tabs.
-let skippedThisSession = false;
-
-export default function TutorialCard() {
-  const { state, market, selected, setTab, dispatch } = useGame();
-  const [skipped, setSkipped] = useState(skippedThisSession);
+export default function TutorialCard({ compact = false }: { compact?: boolean }) {
+  const { state, market, selected, setTab, dispatch, tutorialHidden, hideTutorial } = useGame();
   const t = state.tutorial;
 
-  if (t.done || skipped) return null;
+  if (t.done || tutorialHidden) return null;
 
   const total = TUTORIAL_STEPS.length;
   const stepIndex = Math.min(Math.max(t.step, 0), total - 1);
   const step = TUTORIAL_STEPS[stepIndex];
   const closed = market != null && !market.open;
 
-  const skip = () => { skippedThisSession = true; setSkipped(true); };
+  if (compact) {
+    return (
+      <section className={own.compact} aria-label="Guided first trade">
+        <span aria-hidden>🎯</span>
+        <p className={own.compactText}>
+          <strong>Step {stepIndex + 1} of {total}:</strong> {step.title}
+        </p>
+        <button className={`btn btn-ghost btn-sm ${own.hide}`} onClick={hideTutorial} aria-label="Hide the guided first trade">
+          Hide
+        </button>
+      </section>
+    );
+  }
 
   let action: ReactNode = null;
   if (stepIndex === 0) {
@@ -68,7 +78,7 @@ export default function TutorialCard() {
 
       <div className="row">
         {action}
-        <button className="btn btn-ghost btn-sm" onClick={skip}>Skip for now</button>
+        <button className="btn btn-ghost btn-sm" onClick={hideTutorial}>Skip for now</button>
       </div>
     </section>
   );

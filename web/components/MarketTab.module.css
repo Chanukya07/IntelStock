@@ -32,7 +32,8 @@
 .sort { padding-top: 9px; padding-bottom: 9px; }
 
 .chips {
-  display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+  display: flex; gap: 6px; overflow-x: auto;
+  padding: 4px; margin: -4px;   /* room for the focus ring, so it isn't clipped */
   scrollbar-width: thin; -webkit-overflow-scrolling: touch;
 }
 .chipBtn {
@@ -43,7 +44,7 @@
 }
 .chipBtn:hover { border-color: #3d4a8a; color: var(--text); }
 .chipBtn[aria-pressed="true"] {
-  background: rgba(139, 92, 246, 0.2); border-color: rgba(139, 92, 246, 0.6); color: var(--text);
+  background: rgba(139, 92, 246, 0.2); border-color: var(--accent-2); color: var(--text);
 }
 .chipCount {
   font-size: 0.7rem; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.06);

@@ -6,7 +6,7 @@ import { useGame } from "@/components/GameProvider";
 import PriceChart from "@/components/PriceChart";
 import TradeTicket from "@/components/TradeTicket";
 import { pendingSellQty, type PendingOrder } from "@/lib/game";
-import { STOCK_BY_SYMBOL } from "@/lib/stocks";
+import { INDEX, STOCK_BY_SYMBOL } from "@/lib/stocks";
 import { count, istDateTime, istTime, pct, rupees, signedRupees, toneOf } from "@/lib/format";
 import { istDate } from "@/lib/marketHours";
 import type { Quote } from "@/lib/types";
@@ -34,6 +34,7 @@ export default function StockPanel() {
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (e.defaultPrevented) return;   // a child (like the chart) already used this Escape
         e.preventDefault();
         closeRef.current();
         return;
@@ -79,8 +80,10 @@ function PanelBody({ symbol, drawerRef, onClose }: {
 }) {
   const { quotes, index, state, market, cancel, priceError } = useGame();
   const titleId = useId();
-  const info = STOCK_BY_SYMBOL[symbol];
-  const quote: Quote | undefined = quotes[symbol] ?? (index && index.symbol === symbol ? index : undefined);
+  const info = Object.hasOwn(STOCK_BY_SYMBOL, symbol) ? STOCK_BY_SYMBOL[symbol] : undefined;
+  const isIndex = !info && symbol === INDEX.symbol;
+  const unknown = !info && !isIndex;
+  const quote: Quote | undefined = quotes[symbol] ?? (isIndex && index && index.symbol === symbol ? index : undefined);
   const holding = state.holdings[symbol];
   const pending = state.pending.filter((o) => o.symbol === symbol);
   const tone = quote ? toneOf(quote.change) : "flat";
@@ -93,10 +96,10 @@ function PanelBody({ symbol, drawerRef, onClose }: {
     <div ref={drawerRef} className={`drawer ${styles.drawer}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
       <div className={styles.head}>
         <div className={styles.headText}>
-          <h2 id={titleId} className={styles.title}>{info?.name ?? symbol}</h2>
+          <h2 id={titleId} className={styles.title}>{info?.name ?? (isIndex ? INDEX.name : symbol)}</h2>
           <div className="row" style={{ gap: 8 }}>
             <span className={`small ${styles.symbol}`}>{symbol}</span>
-            {info ? <span className="pill">{info.sector}</span> : <span className="pill">Index</span>}
+            {info ? <span className="pill">{info.sector}</span> : isIndex ? <span className="pill">Index</span> : <span className="pill">Not listed</span>}
           </div>
         </div>
         <button type="button" className={`btn btn-ghost btn-sm ${styles.close}`} onClick={onClose} aria-label="Close stock details">
@@ -136,8 +139,10 @@ function PanelBody({ symbol, drawerRef, onClose }: {
 
         {info ? (
           <TradeTicket symbol={symbol} />
-        ) : (
+        ) : isIndex ? (
           <div className="callout small">This is a market index, a scoreboard for many big companies. You can&apos;t buy it directly in this game.</div>
+        ) : (
+          <div className="callout callout-warn small">This stock is no longer listed in the game, so you can&apos;t trade it here.</div>
         )}
       </div>
     </div>
@@ -180,12 +185,14 @@ function KeyStats({ quote }: { quote: Quote }) {
         </div>
       ) : null,
     },
-    {
-      label: "Volume",
-      value: volume != null ? `${shareCount(volume)} shares` : "Not available",
-      help: "How many shares changed hands today. Higher volume means more people are trading it.",
-    },
   ];
+  if (volume != null) {
+    stats.push({
+      label: "Volume",
+      value: `${shareCount(volume)} shares`,
+      help: "How many shares changed hands today. Higher volume means more people are trading it.",
+    });
+  }
 
   return (
     <section className="card card-tight" aria-labelledby={`${listId}-h`}>
@@ -250,7 +257,7 @@ function describeOrder(o: PendingOrder): string {
 
 function waitingFor(o: PendingOrder): string {
   if (o.kind === "market") return "Fills when the market opens.";
-  if (o.kind === "stop") return `Sells if the price falls to ${rupees(o.price ?? 0)} or lower.`;
+  if (o.kind === "stop") return `Sells if the price falls to ${rupees(o.price ?? 0)} or lower, at the next available price, which can be lower in a fast fall.`;
   return o.side === "buy"
     ? `Buys when the price is ${rupees(o.price ?? 0)} or lower.`
     : `Sells when the price is ${rupees(o.price ?? 0)} or higher.`;
@@ -259,7 +266,8 @@ function waitingFor(o: PendingOrder): string {
 function PendingList({ orders, onCancel }: { orders: PendingOrder[]; onCancel: (id: string) => void }) {
   return (
     <section className="card card-tight" aria-label="Waiting orders">
-      <h3 className="card-title">Waiting orders</h3>
+      <h3 className="card-title" style={{ marginBottom: 2 }}>Waiting orders</h3>
+      <p className="tiny muted" style={{ margin: "0 0 8px" }}>Waits until filled or cancelled.</p>
       <ul className={styles.pendingList}>
         {orders.map((o) => (
           <li key={o.id} className={styles.pendingItem}>

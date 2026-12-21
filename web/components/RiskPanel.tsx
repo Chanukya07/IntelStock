@@ -43,10 +43,13 @@ const LEVEL_SENTENCE: Record<RiskLevel, string> = {
   "Very high": "Your account is very exposed. A few bad days, or one stock falling, could cause a big loss.",
 };
 
+// Fractions (0.05) to percent text ("5.0%").
 const pctOf = (f: number, d = 1) => `${(f * 100).toFixed(d)}%`;
 
+const NO_HISTORY = "Not enough shared price history to measure this yet.";
+
 export default function RiskPanel() {
-  const { state, quotes, dispatch, setTab } = useGame();
+  const { state, quotes, dispatch, openLesson } = useGame();
   const headingId = useId();
   const stressName = useId();
   const [drop, setDrop] = useState<(typeof DROPS)[number]>(0.1);
@@ -109,16 +112,27 @@ export default function RiskPanel() {
     dispatch({ type: "risk_reviewed", score: report.score });
   }, [report, key, dispatch]);
 
+  // A report with no stock value (only cash) has nothing to measure: show the "buy a stock" note instead.
+  const hasStocks = !!report && report.investedValue > 0;
+  // Held stocks the server sent no usable daily prices for. lib/risk.ts treats them like the NIFTY 50.
+  const noHistory = useMemo(() => {
+    if (!data) return [];
+    return symbols.filter((s) => {
+      const closes = data.series[s]?.closes ?? [];
+      return closes.filter((c) => Number.isFinite(c) && c > 0).length < 2;
+    });
+  }, [data, symbols]);
+
   const retry = () => { cache.delete(key); setResult(null); setNonce((n) => n + 1); };
 
   return (
     <section className={`card ${styles.panel}`} aria-labelledby={headingId} aria-busy={!!key && !report && !error}>
       <div className="spread">
         <h3 id={headingId} style={{ margin: 0 }}>Risk check</h3>
-        {report && <span className="tiny muted">Based on {report.days} trading days</span>}
+        {report && hasStocks && report.days > 0 && <span className="tiny muted">Based on {report.days} trading days</span>}
       </div>
 
-      {!key ? (
+      {!key || (report && !hasStocks) ? (
         <p className="muted small" style={{ margin: 0 }}>
           Buy a stock to see your risk report. It shows how much you could lose on a bad day, and why.
         </p>
@@ -130,7 +144,7 @@ export default function RiskPanel() {
       ) : !report ? (
         <Skeleton />
       ) : (
-        <Report report={report} drop={drop} setDrop={setDrop} stressName={stressName} onLesson={() => setTab("learn")} />
+        <Report report={report} noHistory={noHistory} drop={drop} setDrop={setDrop} stressName={stressName} onLesson={() => openLesson("measuring-risk")} />
       )}
     </section>
   );
@@ -149,8 +163,9 @@ function Skeleton() {
   );
 }
 
-function Report({ report: r, drop, setDrop, stressName, onLesson }: {
+function Report({ report: r, noHistory, drop, setDrop, stressName, onLesson }: {
   report: RiskReport;
+  noHistory: string[];
   drop: (typeof DROPS)[number];
   setDrop: (d: (typeof DROPS)[number]) => void;
   stressName: string;
@@ -164,6 +179,18 @@ function Report({ report: r, drop, setDrop, stressName, onLesson }: {
   const conc = r.concentration;
   const stocks = conc.weights.slice(0, 5);
   const sectors = conc.sectors.slice(0, 5);
+  // Fewer than 2 shared days means no daily returns at all, so the history-based numbers would read 0.
+  const hasHistory = r.days > 0;
+  const stockPct = Math.round(r.investedShare * 100);
+  // lib/risk.ts words the "no price history" warning in jargon; show a plainer one instead.
+  const warnings = r.warnings.filter((w) => !w.startsWith("No price history for "));
+  if (noHistory.length > 0) {
+    const names = noHistory.join(", ");
+    const one = noHistory.length === 1;
+    warnings.push(
+      `We couldn't load past prices for ${names}. For this report we treat ${one ? "it" : "them"} as if ${one ? "it rises and falls" : "they rise and fall"} exactly like the NIFTY 50, the index of 50 large companies.`,
+    );
+  }
 
   return (
     <div className="stack">
@@ -189,8 +216,8 @@ function Report({ report: r, drop, setDrop, stressName, onLesson }: {
           <span>Low</span><span>Moderate</span><span>High</span><span>Very high</span>
         </div>
         <p className="small" style={{ margin: 0 }}>
-          {LEVEL_SENTENCE[r.level]} {r.investedShare < 0.999 && inv > 0
-            ? `Stocks are ${pctOf(r.investedShare, 0)} of your account; the cash part doesn't move, which lowers the score.`
+          {LEVEL_SENTENCE[r.level]} {stockPct < 100 && inv > 0
+            ? `Stocks are ${stockPct}% of your account; the cash part doesn't move, which lowers the score.`
             : ""}
         </p>
         <details className={`tiny muted ${styles.how}`}>
@@ -209,25 +236,35 @@ function Report({ report: r, drop, setDrop, stressName, onLesson }: {
       <div className={styles.tiles}>
         <div className={`card card-tight ${styles.tile}`}>
           <span className="card-title">1-day loss limit (95%)</span>
-          <span className={`${styles.tileValue} num`}>{rupees(r.var95.historicalRupees, 0)}</span>
-          <span className="tiny muted">Normal-curve estimate {rupees(r.var95.parametricRupees, 0)}</span>
+          <span className={`${styles.tileValue} num`}>{hasHistory ? rupees(r.var95.historicalRupees, 0) : "—"}</span>
+          {hasHistory && <span className="tiny muted">Normal-curve estimate {rupees(r.var95.parametricRupees, 0)}</span>}
           <span className="tiny">
-            On 19 of 20 normal days, you'd lose less than {rupees(r.var95.historicalRupees, 0)} ({pctOf(r.var95.historical)} of your stocks).
-            The 20th day can be worse. This is not a worst case.
+            {hasHistory
+              ? <>On about 19 out of 20 trading days, based on the past, you&apos;d lose less than {rupees(r.var95.historicalRupees, 0)} ({pctOf(r.var95.historical)} of your stocks).
+                  About 1 day in 20 can be worse. This is not a worst case.</>
+              : NO_HISTORY}
           </span>
         </div>
         <div className={`card card-tight ${styles.tile}`}>
           <span className="card-title">Volatility (yearly)</span>
-          <span className={`${styles.tileValue} num`}>{pctOf(r.volatility)}</span>
+          <span className={`${styles.tileValue} num`}>{hasHistory ? pctOf(r.volatility) : "—"}</span>
           <span className="tiny">
-            How much your stocks swing. In a typical year they could end about {pctOf(r.volatility, 0)} ({rupees(volRupees, 0)}) higher or lower than they started.
+            {hasHistory
+              ? `How much your stocks swing. In about 2 years out of 3, they'd end within about ${pctOf(r.volatility, 0)} (${rupees(volRupees, 0)}) of where they started, up or down.`
+              : NO_HISTORY}
           </span>
         </div>
         <div className={`card card-tight ${styles.tile}`}>
           <span className="card-title">Worst fall in the last year</span>
-          <span className={`${styles.tileValue} num down`}>{r.maxDrawdown > 0 ? "−" : ""}{pctOf(r.maxDrawdown)}</span>
+          <span className={`${styles.tileValue} num ${r.maxDrawdown > 0 ? "down" : ""}`}>
+            {!hasHistory ? "—" : r.maxDrawdown > 0 ? `−${pctOf(r.maxDrawdown)}` : pctOf(0)}
+          </span>
           <span className="tiny">
-            If you had held these same stocks in the same amounts all year, the biggest drop from a high to a low was {pctOf(r.maxDrawdown)}. Today that would be about {rupees(mddRupees, 0)}.
+            {!hasHistory
+              ? NO_HISTORY
+              : r.maxDrawdown > 0
+                ? `If you had held these same stocks in the same amounts all year, the biggest drop from a high to a low was ${pctOf(r.maxDrawdown)}. Today that would be about ${rupees(mddRupees, 0)}.`
+                : "If you had held these same stocks all year, they never fell below an earlier high."}
           </span>
         </div>
         <div className={`card card-tight ${styles.tile}`}>
@@ -236,8 +273,10 @@ function Report({ report: r, drop, setDrop, stressName, onLesson }: {
           <span className="tiny">
             {r.beta == null
               ? "Not enough shared price history with the NIFTY 50 to measure this yet."
-              : `When the NIFTY 50 moves 1%, your stocks have tended to move about ${r.beta.toFixed(2)}%. ${
-                r.beta > 1.1 ? "That's more than the market." : r.beta < 0.9 ? "That's calmer than the market." : "That's close to the market."}`}
+              : r.beta < 0
+                ? `When the NIFTY 50 moves 1%, your stocks have tended to move about ${Math.abs(r.beta).toFixed(2)}% the opposite way.`
+                : `When the NIFTY 50 moves 1%, your stocks have tended to move about ${r.beta.toFixed(2)}% the same way. ${
+                  r.beta > 1.1 ? "That's more than the market." : r.beta < 0.9 ? "That's calmer than the market." : "That's close to the market."}`}
           </span>
         </div>
       </div>
@@ -287,9 +326,9 @@ function Report({ report: r, drop, setDrop, stressName, onLesson }: {
         </div>
       )}
 
-      {r.warnings.length > 0 && (
+      {warnings.length > 0 && (
         <div className="stack-sm">
-          {r.warnings.map((w, i) => (
+          {warnings.map((w, i) => (
             <p key={i} className="callout callout-warn small" style={{ margin: 0 }}>
               <span aria-hidden>⚠️ </span><span className={styles.sr}>Warning: </span>{w}
             </p>

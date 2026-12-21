@@ -44,7 +44,6 @@ export default function PriceChart({ symbol }: { symbol: string }) {
   const [res, setRes] = useState<Res | null>(null);
   const [retry, setRetry] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
-  const [kbdText, setKbdText] = useState("");
   const [width, setWidth] = useState(600);
   const wrapRef = useRef<HTMLDivElement>(null);
   const viewed = useRef(false);
@@ -142,16 +141,24 @@ export default function PriceChart({ symbol }: { symbol: string }) {
     if (!geo) return;
     const n = points.length;
     let i = hover ?? n - 1;
-    const step = e.shiftKey ? Math.max(1, Math.round(n / 10)) : 1;
-    if (e.key === "ArrowLeft") i = Math.max(0, i - step);
-    else if (e.key === "ArrowRight") i = Math.min(n - 1, i + step);
+    const big = Math.max(1, Math.round(n / 10));
+    const step = e.shiftKey ? big : 1;
+    if (e.key === "ArrowLeft" || e.key === "ArrowDown") i = Math.max(0, i - step);
+    else if (e.key === "ArrowRight" || e.key === "ArrowUp") i = Math.min(n - 1, i + step);
+    else if (e.key === "PageDown") i = Math.max(0, i - big);
+    else if (e.key === "PageUp") i = Math.min(n - 1, i + big);
     else if (e.key === "Home") i = 0;
     else if (e.key === "End") i = n - 1;
-    else if (e.key === "Escape" && hover != null) { setHover(null); e.stopPropagation(); return; }
+    else if (e.key === "Escape" && hover != null) {
+      // Mark it handled first, so the stock panel doesn't also close.
+      e.preventDefault();
+      e.stopPropagation();
+      setHover(null);
+      return;
+    }
     else return;
     e.preventDefault();
     setHover(i);
-    setKbdText(`${rupees(points[i].c)} at ${pointLabel(points[i].t, range)}`);
   };
 
   const rangeInfo = RANGES.find((r) => r.range === range)!;
@@ -167,6 +174,11 @@ export default function PriceChart({ symbol }: { symbol: string }) {
   const hx = hp && geo ? geo.x(hover as number) : 0;
   const hy = hp && geo ? geo.y(hp.c) : 0;
   const tipLeft = Math.max(4, Math.min(width - 150, hx - 70));
+  // The chart is a slider over the data points: arrow keys move the crosshair.
+  const sliderIndex = geo ? Math.min(points.length - 1, Math.max(0, hover ?? points.length - 1)) : 0;
+  const sliderText = geo && points[sliderIndex]
+    ? `${rupees(points[sliderIndex].c)} at ${pointLabel(points[sliderIndex].t, range)}`
+    : undefined;
 
   return (
     <section className={styles.chartCard} aria-label="Price chart">
@@ -191,7 +203,12 @@ export default function PriceChart({ symbol }: { symbol: string }) {
         onKeyDown={onKey}
         onBlur={clearHover}
         aria-label={geo ? `${summary} Use the left and right arrow keys to read prices.` : undefined}
-        role={geo ? "group" : undefined}>
+        role={geo ? "slider" : undefined}
+        aria-orientation={geo ? "horizontal" : undefined}
+        aria-valuemin={geo ? 0 : undefined}
+        aria-valuemax={geo ? points.length - 1 : undefined}
+        aria-valuenow={geo ? sliderIndex : undefined}
+        aria-valuetext={sliderText}>
         {loading ? (
           <div className={styles.chartState}><span className={styles.spinner} aria-hidden /> Loading chart…</div>
         ) : current?.error ? (
@@ -205,7 +222,7 @@ export default function PriceChart({ symbol }: { symbol: string }) {
           <div className={styles.chartState}>No chart data for this period yet.</div>
         ) : (
           <>
-            <svg viewBox={`0 0 ${width} ${H}`} width="100%" height={H} role="img" aria-label={summary}
+            <svg viewBox={`0 0 ${width} ${H}`} width="100%" height={H} aria-hidden="true" focusable="false"
               className={styles.chartSvg}
               onPointerMove={onPointer} onPointerDown={onPointer}
               onPointerLeave={clearHover} onPointerCancel={clearHover}>
@@ -250,7 +267,6 @@ export default function PriceChart({ symbol }: { symbol: string }) {
           </>
         )}
       </div>
-      <span className={styles.srOnly} aria-live="polite">{kbdText}</span>
       <p className="tiny muted" style={{ margin: "6px 0 0" }}>
         {range === "1d" ? "The dashed line is the previous day's closing price. " : ""}
         Move over the chart (or tap and drag) to see the price at any time. Times are in IST.

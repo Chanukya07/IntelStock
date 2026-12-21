@@ -21,7 +21,7 @@
 .meterMark {
   position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%;
   background: var(--text); border: 3px solid var(--bg);
-  transform: translate(-50%, -50%); box-shadow: 0 0 0 1px var(--line);
+  transform: translate(-50%, -50%); box-shadow: 0 0 0 2px var(--text);
   transition: left 0.4s ease;
 }
 .meterScale { display: grid; grid-template-columns: repeat(4, 1fr); }
@@ -34,7 +34,7 @@
 /* Tiles */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: 10px;
 }
 .tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; background: var(--bg-2); }
@@ -44,12 +44,13 @@
 /* Sections */
 .block { border-top: 1px solid var(--line); padding-top: 12px; }
 .h4 { font-size: 0.95rem; font-weight: 700; margin: 0 0 6px; padding: 0; }
-.twoCol { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.twoCol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; }
 
 /* Concentration bars */
 .bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .barRow { display: flex; flex-direction: column; gap: 3px; }
 .barLabel { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; }
+.barLabel > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .barTrack { position: relative; height: 8px; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--line); }
 .barFill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
 .barOver { background: linear-gradient(90deg, #fb923c, var(--down)); }
@@ -66,7 +67,7 @@
 .radio { position: relative; cursor: pointer; }
 .radio input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .radio span { display: block; padding: 6px 12px; border-radius: 9px; color: var(--muted); font-weight: 600; font-size: 0.9rem; }
-.radio input:checked + span { background: var(--card-2); color: var(--text); }
+.radio input:checked + span { background: var(--card-2); color: var(--text); box-shadow: inset 0 0 0 2px var(--accent-2); }
 .radio input:focus-visible + span { outline: 2px solid var(--accent-2); outline-offset: 1px; }
 
 /* Explanations */
@@ -90,6 +91,7 @@
 .skBar { height: 12px; border-radius: 999px; }
 .skTile { height: 96px; }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (pointer: coarse) { .radio span { min-height: 44px; display: flex; align-items: center; } }
 @media (prefers-reduced-motion: reduce) {
   .skLine, .skBar, .skTile { animation: none; }
   .meterMark { transition: none; }

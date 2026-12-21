@@ -384,7 +384,7 @@ export function buildRiskReport(input: {
   } else {
     if (days >= 2) {
       explanations.push(
-        `On 19 of 20 normal days, you'd lose less than ${rupees(histVaR * investedValue)} in a day (based on the last ${days} trading days). ` +
+        `On about 19 out of 20 trading days, you'd lose less than ${rupees(histVaR * investedValue)} in a day (based on the last ${days} trading days). ` +
           `The normal-curve estimate is ${rupees(paraVaR * investedValue)}. This is not the worst case: on about 1 day in 20 the loss is bigger.`,
       );
       explanations.push(

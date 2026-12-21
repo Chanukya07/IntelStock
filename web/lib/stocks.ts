@@ -26,7 +26,7 @@ export const STOCKS: StockInfo[] = [
   { symbol: "AXISBANK", yahoo: "AXISBANK.NS", name: "Axis Bank", sector: "Banking", blurb: "Private sector bank serving people and businesses." },
   { symbol: "BAJFINANCE", yahoo: "BAJFINANCE.NS", name: "Bajaj Finance", sector: "Finance", blurb: "Consumer loans, EMI cards and lending." },
   { symbol: "HINDUNILVR", yahoo: "HINDUNILVR.NS", name: "Hindustan Unilever", sector: "FMCG", blurb: "Soaps, shampoos, tea and other everyday products." },
-  { symbol: "ITC", yahoo: "ITC.NS", name: "ITC", sector: "FMCG", blurb: "Cigarettes, packaged foods, hotels and paper." },
+  { symbol: "ITC", yahoo: "ITC.NS", name: "ITC", sector: "FMCG", blurb: "Cigarettes, packaged foods, paper and agri-business." },
   { symbol: "NESTLEIND", yahoo: "NESTLEIND.NS", name: "Nestle India", sector: "FMCG", blurb: "Maggi, Nescafe, KitKat and more." },
   { symbol: "BRITANNIA", yahoo: "BRITANNIA.NS", name: "Britannia Industries", sector: "FMCG", blurb: "Biscuits, bread and dairy." },
   { symbol: "MARUTI", yahoo: "MARUTI.NS", name: "Maruti Suzuki", sector: "Auto", blurb: "India's biggest car maker." },

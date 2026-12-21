@@ -13,6 +13,7 @@ export interface Quote {
   volume: number | null;
   time: number;            // last trade time, unix ms
   spark: number[];         // intraday closes (may be empty)
+  stale?: boolean;         // true = server could not refresh this price; don't fill orders on it
 }
 
 export interface QuotesResponse {

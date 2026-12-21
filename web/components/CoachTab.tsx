@@ -42,13 +42,17 @@ function buildContext(state: GameState, quotes: Record<string, Quote>): string {
 }
 
 export default function CoachTab() {
-  const { state, quotes, index, dispatch, setTab } = useGame();
+  const { state, quotes, index, dispatch, setTab, showTutorial } = useGame();
   const review = useMemo(() => portfolioReview(state, quotes, index), [state, quotes, index]);
   const [chat, setChat] = useState<ChatItem[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const nextId = useRef(1);
   const threadRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  // Stop any coach request still running when the player leaves this tab.
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   useEffect(() => {
     const el = threadRef.current;
@@ -78,22 +82,28 @@ export default function CoachTab() {
     add({ kind: "user", content: text });
     dispatch({ type: "coach_used" });
     setBusy(true);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
     try {
       const res = await fetch("/api/coach", {
         method: "POST",
+        signal: ctrl.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: history, context: buildContext(state, quotes) }),
       });
       const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
+      if (ctrl.signal.aborted) return;
       if (res.ok && data.reply) add({ kind: "ai", content: data.reply });
       else if (res.status === 503) add({ kind: "note", content: "The AI chat isn't switched on yet. The quick questions above still work." });
       else if (res.status === 429) add({ kind: "note", content: "You've asked a lot of questions this hour. Take a short break, then try again. The quick questions above still work." });
       else if (res.status === 400) add({ kind: "note", content: "That message couldn't be sent. Try a shorter question." });
       else add({ kind: "note", content: "The coach is busy right now. Please try again in a minute." });
     } catch {
+      if (ctrl.signal.aborted) return;
       add({ kind: "note", content: "Couldn't reach the coach. Check your connection and try again." });
     } finally {
-      setBusy(false);
+      if (abortRef.current === ctrl) abortRef.current = null;
+      if (!ctrl.signal.aborted) setBusy(false);
     }
   };
 
@@ -108,7 +118,7 @@ export default function CoachTab() {
               <div className={styles.reviewTitle}><span aria-hidden>{TONE_ICON[r.tone]}</span> {r.title}</div>
               <p className="small">{r.body}</p>
               {state.fills.length === 0 && r.tone === "info" ? (
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => setTab("home")}>Go to Home</button>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => { showTutorial(); setTab("home"); }}>Go to Home</button>
               ) : null}
             </div>
           ))}

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDailyFetcher } from "@/lib/market";
+import { getDaily } from "@/lib/market/history";
 import { INDEX, STOCK_BY_SYMBOL } from "@/lib/stocks";
 import type { ReturnsResponse, Series } from "@/lib/types";
 
@@ -8,21 +8,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_SYMBOLS = 20;
-const TTL_MS = 6 * 60 * 60_000;
-const cache = new Map<string, { at: number; series: Series }>(); // by Yahoo symbol
-
-async function getDaily(yahooSymbol: string): Promise<Series | null> {
-  const hit = cache.get(yahooSymbol);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.series;
-  try {
-    const series = await getDailyFetcher()(yahooSymbol);
-    if (series.closes.length < 2) return hit?.series ?? null;
-    cache.set(yahooSymbol, { at: Date.now(), series });
-    return series;
-  } catch {
-    return hit?.series ?? null; // keep the last good copy
-  }
-}
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
@@ -67,7 +52,12 @@ export async function GET(req: Request) {
     if (r) series[s] = r; else missing.push(s);
   });
   const body: ReturnsResponse = { series, index, missing, fetchedAt: Date.now() };
+  // A partial answer isn't kept in the CDN, so the missing symbols are retried next time.
+  if (missing.length) return NextResponse.json(body, { headers: noStore });
   return NextResponse.json(body, {
-    headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" },
+    headers: {
+      "Cache-Control": "public, max-age=0, must-revalidate",
+      "CDN-Cache-Control": "max-age=3600, stale-while-revalidate=86400",
+    },
   });
 }

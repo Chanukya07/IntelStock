@@ -127,7 +127,11 @@ export const LESSONS: Lesson[] = [
       },
       {
         heading: "Stop-loss order",
-        body: "A stop-loss order protects you from a big fall. You set a trigger price below today's price, and if the stock drops to it, the order sells. It helps you cap a loss without watching the screen all day.",
+        body: "A stop-loss order protects you from a big fall. You set a trigger price below today's price, and if the stock drops to it, the order sells. It helps you limit a loss without watching the screen all day. It can't cap the loss exactly: once triggered, it sells at the next available price, which can be lower in a fast fall or when the price opens below your trigger.",
+      },
+      {
+        heading: "Day orders and GTT",
+        body: "On a real exchange, a normal limit or stop-loss order is usually a day order. If it hasn't filled by the close, it is cancelled. To keep an order waiting for days or weeks, many brokers offer a GTT (Good Till Triggered) order instead. In this game, waiting orders stay until they fill or you cancel them.",
       },
       {
         heading: "After-market orders (AMO)",
@@ -152,7 +156,7 @@ export const LESSONS: Lesson[] = [
         q: "What is a stop-loss order mainly for?",
         options: ["Buying more when prices rise", "Getting a dividend sooner", "Limiting how much you can lose if the price falls"],
         answer: 2,
-        explain: "A stop-loss sells when the price drops to your trigger, which caps the loss.",
+        explain: "A stop-loss sells when the price drops to your trigger, which helps limit the loss. In a fast fall it can sell below your trigger.",
       },
     ],
   },
@@ -223,7 +227,7 @@ export const LESSONS: Lesson[] = [
       },
       {
         heading: "Compare with the Nifty",
-        body: "A benchmark is something to compare against. If your portfolio is up 5% but the Nifty 50 is up 8% over the same time, the overall market did better than your picks. Beating the benchmark is hard, even for experts.",
+        body: "A benchmark is something to compare against. If your portfolio is up 5% but the Nifty 50 is up 8% over the same time, the Nifty 50 did better than your picks. Beating the benchmark is hard, even for experts.",
       },
     ],
     tryIt: { text: "Open your Portfolio and find your average price and profit or loss on each holding.", tab: "portfolio" },
@@ -265,11 +269,11 @@ export const LESSONS: Lesson[] = [
       },
       {
         heading: "Concentration risk",
-        body: "Putting most of your money into one stock or one sector is called concentration. It can feel exciting when it goes up. But one piece of bad news can then hurt your whole portfolio.",
+        body: "Putting most of your money into one stock or one sector is called concentration. It can feel exciting when it goes up. But one piece of bad news can then hurt your whole portfolio. A common rule of thumb is to avoid putting more than 20–25% of your money in one stock.",
       },
       {
         heading: "Index funds, the simple idea",
-        body: "An index fund buys all the stocks in an index, like the Nifty 50, in one go. You get lots of companies across sectors without picking each one. Its return follows the index, up or down.",
+        body: "An index fund buys all the stocks in an index, like the Nifty 50, in one go. You get lots of companies across sectors without picking each one. Its return follows the index, minus small fund costs.",
       },
     ],
     tryIt: { text: "Look at your Portfolio and count how many different sectors you own.", tab: "portfolio" },
@@ -315,7 +319,7 @@ export const LESSONS: Lesson[] = [
       },
       {
         heading: "Volatility and FOMO",
-        body: "Volatility means how wildly a price swings. More volatile stocks can rise fast but fall fast too. FOMO (fear of missing out) makes people chase a stock after it has already jumped, which is often a costly move.",
+        body: "Volatility means how wildly a price swings. More volatile stocks can rise fast but fall fast too. FOMO (fear of missing out) makes people chase a stock after it has already jumped, which can mean paying a high price without a plan.",
       },
     ],
     tryIt: { text: "Pick a stock you own and protect it with a stop-loss order.", tab: "portfolio" },
@@ -336,7 +340,7 @@ export const LESSONS: Lesson[] = [
         q: "A stock jumped 20% this week and everyone is talking about it. What is chasing it out of fear of missing out called?",
         options: ["Diversification", "Settlement", "Dividend", "FOMO"],
         answer: 3,
-        explain: "FOMO pushes people to buy after a big jump, often near the top.",
+        explain: "FOMO pushes people to buy after a big jump, without a plan.",
       },
     ],
   },
@@ -353,7 +357,7 @@ export const LESSONS: Lesson[] = [
       },
       {
         heading: "Value at Risk (VaR): a normal bad day",
-        body: "A 1-day 95% VaR of ₹10,000 means: on about 19 out of 20 normal days, you'd lose less than ₹10,000. It is not the most you can lose. On roughly 1 day in 20 the loss is bigger, and VaR doesn't say how much bigger. There are two common ways to work it out. Historical VaR looks at your stocks' real daily moves over the past year and picks the 5th-worst day in every 100. Normal-curve (parametric) VaR assumes moves follow a bell curve and uses the average move and the volatility.",
+        body: "A 1-day 95% VaR of ₹10,000 means: on about 19 out of 20 trading days, based on the past, you'd lose less than ₹10,000. It is not the most you can lose. On roughly 1 day in 20 the loss is bigger, and VaR doesn't say how much bigger. There are two common ways to work it out. Historical VaR looks at your stocks' real daily moves over the past year and picks the 5th-worst day in every 100. Normal-curve (parametric) VaR assumes moves follow a bell curve and uses the average move and the volatility.",
       },
       {
         heading: "Max drawdown: the worst fall",
@@ -365,7 +369,7 @@ export const LESSONS: Lesson[] = [
       },
       {
         heading: "Concentration: too many eggs in one basket",
-        body: "If one stock is a big part of your holdings, say more than 40%, one bad piece of news about that company can hurt your whole portfolio. The same goes for one sector, like having most of your money in banks. Spreading across several stocks and sectors lowers this risk. It can't remove the risk of the whole market falling together.",
+        body: "If one stock is a big part of your money, one bad piece of news about that company can hurt your whole portfolio. A common rule of thumb is to avoid putting more than 20–25% of your money in one stock. The same goes for one sector, like having most of your money in banks. Spreading across several stocks and sectors lowers this risk. It can't remove the risk of the whole market falling together. This game also has its own, looser check: the risk report warns when one stock is over 40% of your holdings (the shares you own, not counting cash), and one badge needs every stock at or below that line. That 40% is a game rule to practise with, not a target.",
       },
       {
         heading: "Stress tests: what if the market falls 10%?",
@@ -382,7 +386,7 @@ export const LESSONS: Lesson[] = [
         q: "Your portfolio's 1-day 95% VaR is ₹10,000. What does that mean?",
         options: [
           "You can never lose more than ₹10,000 in a day",
-          "On about 19 out of 20 normal days, you'd lose less than ₹10,000",
+          "On about 19 out of 20 trading days, based on the past, you'd lose less than ₹10,000",
           "You will lose ₹10,000 tomorrow",
           "You will make ₹10,000 on 95% of days",
         ],
@@ -405,7 +409,7 @@ export const LESSONS: Lesson[] = [
         q: "Why can a real market crash cause a bigger loss than VaR suggests?",
         options: [
           "VaR already includes every possible crash",
-          "VaR is based on past prices, and big crashes are rarer and deeper than a bell curve expects",
+          "VaR is based on past prices, and big crashes happen more often and go deeper than a bell curve expects",
           "VaR only works for mutual funds",
         ],
         answer: 1,
@@ -426,7 +430,7 @@ export const LESSONS: Lesson[] = [
       },
       {
         heading: "Profits are taxed",
-        body: "In India, profit from selling shares is taxed as capital gains. The tax rate depends on how long you held the shares before selling. Rules change, so check the latest from the Income Tax Department or a tax expert.",
+        body: "In India, profit from selling shares is taxed as capital gains. The tax rate depends on how long you held the shares before selling. If you trade very often, or buy and sell on the same day (intraday), the profit may be treated as business income instead, which is taxed differently. Rules change, so check the latest from the Income Tax Department or a tax expert.",
       },
       {
         heading: "Over-trading",

@@ -300,7 +300,7 @@ describe("buildRiskReport", () => {
     assert.equal(r.score, 29);
     assert.equal(r.level, "Moderate");
     close(r.concentration.top!.weight, 0.6);
-    assert.ok(r.explanations.some((e) => e.includes("On 19 of 20 normal days, you'd lose less than ₹1,600")));
+    assert.ok(r.explanations.some((e) => e.includes("On about 19 out of 20 trading days, you'd lose less than ₹1,600")));
     assert.ok(r.explanations.some((e) => e.includes("₹16,000")));
     assert.ok(r.warnings.some((w) => w.includes("40%")), "one-stock warning");
     assert.ok(r.warnings.some((w) => w.includes("only 2 stocks")), "few stocks warning");

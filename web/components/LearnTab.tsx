@@ -1,5 +1,5 @@
 "use client";
-// Learn tab: short lessons, each with a 3-question quiz that earns XP.
+// Learn tab: short lessons, each with a short quiz that earns XP.
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useGame } from "@/components/GameProvider";
 import { LESSONS, type Lesson } from "@/lib/lessons";
@@ -13,8 +13,20 @@ const TAB_NAME = { market: "Market", portfolio: "Portfolio", coach: "Coach" } as
 type Best = { score: number; total: number } | undefined;
 
 export default function LearnTab() {
-  const { state } = useGame();
-  const [openId, setOpenId] = useState<LessonId | null>(null);
+  const { state, lessonToOpen, clearLessonToOpen } = useGame();
+  const [openId, setOpenId] = useState<LessonId | null>(
+    () => (lessonToOpen && LESSONS.some((l) => l.id === lessonToOpen) ? lessonToOpen : null),
+  );
+
+  // Another tab asked to open a lesson (e.g. "Learn more" in the risk panel).
+  useEffect(() => {
+    if (!lessonToOpen) return;
+    if (LESSONS.some((l) => l.id === lessonToOpen)) {
+      setOpenId(lessonToOpen);
+      if (typeof window !== "undefined") window.scrollTo({ top: 0 });
+    }
+    clearLessonToOpen();
+  }, [lessonToOpen, clearLessonToOpen]);
   const done = state.lessonsDone;
 
   const doneCount = LESSONS.filter((l) => done[l.id]).length;
@@ -54,7 +66,7 @@ export default function LearnTab() {
           <div>
             <h2 id="learn-title" style={{ marginBottom: 4 }}>📚 Learn the market</h2>
             <p className="small muted" style={{ margin: 0 }}>
-              Short lessons, then a 3-question quiz. Earn {LESSON_XP} XP per lesson and +{PERFECT_XP} XP for a perfect quiz.
+              Short lessons, then a short quiz. Earn {LESSON_XP} XP per lesson and +{PERFECT_XP} XP for a perfect quiz.
             </p>
           </div>
           <span className="pill pill-gold">{xpLeft > 0 ? `${xpLeft} XP left to earn` : "All XP earned 🎉"}</span>
@@ -151,12 +163,18 @@ function LessonView({ lesson, best, nextLesson, onBack, onOpen }: {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const quizRef = useRef<HTMLHeadingElement>(null);
   const resultRef = useRef<HTMLHeadingElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
 
   // Move keyboard / screen reader focus to the new screen's heading.
   useEffect(() => {
     const el = phase === "read" ? headingRef.current : phase === "quiz" ? quizRef.current : resultRef.current;
     el?.focus();
   }, [phase, qi]);
+
+  // After answering, the option buttons are disabled, so move focus to Next.
+  useEffect(() => {
+    if (picked !== null) nextRef.current?.focus();
+  }, [picked]);
 
   const quiz = lesson.quiz;
   const q = quiz[qi];
@@ -279,7 +297,7 @@ function LessonView({ lesson, best, nextLesson, onBack, onOpen }: {
             )}
           </div>
           <div className="row" style={{ justifyContent: "flex-end" }}>
-            <button type="button" className="btn btn-primary" onClick={next} disabled={!answered}>
+            <button ref={nextRef} type="button" className="btn btn-primary" onClick={next} disabled={!answered}>
               {isLast ? "See my score" : "Next question →"}
             </button>
           </div>

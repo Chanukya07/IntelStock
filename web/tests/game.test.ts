@@ -1,8 +1,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
-  BADGES, CHARGE_RATE, DAILY_TRADE_XP_CAP, LEVELS, MAX_QTY, MISSION_POOL, RISK_REVIEW_XP, START_CASH, TUTORIAL_XP,
-  applyEvent, applyMarket, availableCash, cancelOrder, chargesFor, initialState, levelFor, loadState,
+  BADGES, CHARGE_RATE, DAILY_TRADE_XP_CAP, LEVELS, MAX_QTY, MISSION_POOL, RISK_REVIEW_XP, START_CASH, TUTORIAL_STEPS, TUTORIAL_XP,
+  applyEvent, applyMarket, availableCash, cancelOrder, chargesFor, initialState, levelFor, loadState, portfolioSummary,
   maxHoldingWeight, missionsFor, pendingSellQty, placeOrder, processPending, reservedCash,
   type Fill, type GameEvent, type GameState, type Note, type OrderRequest,
 } from "../lib/game.ts";
@@ -83,7 +83,9 @@ describe("initialState", () => {
 // ---------------------------------------------------------------- market orders
 
 describe("market buy", () => {
-  test("fills when the market is open, deducts value + 0.1% charges and sets avg", () => {
+  // Average cost includes buy charges (value + charges) / qty and is stored unrounded,
+  // so realized + unrealized always adds up to the total P&L.
+  test("fills when the market is open, deducts value + 0.1% charges and sets avg incl. charges", () => {
     const r = order(initialState(NOW), { symbol: "TCS", side: "buy", kind: "market", qty: 10 }, 3500);
     assert.equal(r.ok, true);
     assert.ok(r.fill);
@@ -93,7 +95,7 @@ describe("market buy", () => {
     assert.equal(r.fill.practice, false);
     assert.equal(r.fill.realized, null);
     assert.equal(r.state.cash, START_CASH - 35_000 - 35);
-    assert.deepEqual(r.state.holdings.TCS, { qty: 10, avg: 3500, firstBought: NOW });
+    assert.deepEqual(r.state.holdings.TCS, { qty: 10, avg: 3503.5, firstBought: NOW }); // (35,000 + 35) / 10
     assert.equal(r.state.fills.length, 1);
     assert.deepEqual(r.events.map((e) => e.type), ["order_placed", "trade"]);
   });
@@ -103,7 +105,7 @@ describe("market buy", () => {
     const b = order(a.state, { symbol: "TCS", side: "buy", kind: "market", qty: 10 }, 3600);
     assert.equal(b.ok, true);
     assert.equal(b.state.holdings.TCS.qty, 20);
-    assert.equal(b.state.holdings.TCS.avg, 3550);
+    assert.equal(b.state.holdings.TCS.avg, 3553.55); // (35,035 + 36,036) / 20
     assert.equal(b.state.holdings.TCS.firstBought, NOW);
     assert.equal(b.state.cash, START_CASH - 35_035 - 36_036);
   });
@@ -111,7 +113,7 @@ describe("market buy", () => {
   test("unequal lots average by quantity", () => {
     const a = order(initialState(NOW), { symbol: "ITC", side: "buy", kind: "market", qty: 30 }, 400);
     const b = order(a.state, { symbol: "ITC", side: "buy", kind: "market", qty: 10 }, 440);
-    assert.equal(b.state.holdings.ITC.avg, 410);
+    assert.ok(Math.abs(b.state.holdings.ITC.avg - 410.41) < 1e-9); // (12,012 + 4,404.4) / 40
   });
 
   test("fails with no price", () => {
@@ -133,10 +135,12 @@ describe("market sell", () => {
     const r = order(a.state, { symbol: "TCS", side: "sell", kind: "market", qty: 10 }, 3700);
     assert.equal(r.ok, true);
     assert.ok(r.fill);
-    // (3700 - 3500) * 10 - 0.1% of 37,000
-    assert.equal(r.fill.realized, 2000 - 37);
+    // (3700 - 3503.5) * 10 - 0.1% of 37,000: buy charges are part of the cost
+    assert.equal(r.fill.realized, 1965 - 37);
     assert.equal(r.fill.charges, 37);
-    assert.equal(r.state.realizedTotal, 1963);
+    assert.equal(r.state.realizedTotal, 1928);
+    // realized now equals the true cash profit
+    assert.equal(r.state.realizedTotal, r.state.cash - START_CASH);
     assert.equal(r.state.holdings.TCS, undefined);
     assert.equal(r.state.cash, START_CASH - 35_035 + 37_000 - 37);
   });
@@ -145,8 +149,8 @@ describe("market sell", () => {
     const a = order(initialState(NOW), { symbol: "TCS", side: "buy", kind: "market", qty: 10 }, 3500);
     const r = order(a.state, { symbol: "TCS", side: "sell", kind: "market", qty: 4 }, 3400);
     assert.equal(r.ok, true);
-    assert.equal(r.fill?.realized, -400 - 13.6);
-    assert.deepEqual(r.state.holdings.TCS, { qty: 6, avg: 3500, firstBought: NOW });
+    assert.equal(r.fill?.realized, -414 - 13.6); // (3400 - 3503.5) * 4 - 13.6
+    assert.deepEqual(r.state.holdings.TCS, { qty: 6, avg: 3503.5, firstBought: NOW });
   });
 
   test("cannot sell more than owned", () => {
@@ -286,7 +290,7 @@ describe("limit orders", () => {
     assert.equal(fill.price, 3390);
     assert.equal(fill.at, later);
     assert.equal(p.state.holdings.TCS.qty, 10);
-    assert.equal(p.state.holdings.TCS.avg, 3390);
+    assert.ok(Math.abs(p.state.holdings.TCS.avg - 3393.39) < 1e-9); // (33,900 + 33.9) / 10, stored unrounded
     assert.equal(p.state.cash, START_CASH - 33_900 - 33.9);
     assert.equal(p.notes[0].kind, "info");
     assert.match(p.notes[0].text, /Limit order filled/);
@@ -324,15 +328,24 @@ describe("stop-loss orders", () => {
     assert.equal(at.state.holdings.TCS, undefined);
     const fill = at.state.fills[0];
     assert.equal(fill.kind, "stop");
-    assert.equal(fill.realized, -2000 - 33);
+    assert.equal(fill.realized, -2035 - 33); // (3300 - 3503.5) * 10 - 33
     assert.match(at.notes[0].text, /Stop-loss filled/);
   });
 
-  test("a stop above the current price sells at once", () => {
+  test("a stop at or above the current price is rejected (it would sell at once)", () => {
     const own = order(initialState(NOW), { symbol: "TCS", side: "buy", kind: "market", qty: 10 }, 3500).state;
-    const r = order(own, { symbol: "TCS", side: "sell", kind: "stop", qty: 10, price: 3600 }, 3500);
-    assert.ok(r.fill);
-    assert.equal(r.fill.price, 3500);
+    for (const price of [3500, 3600]) {
+      for (const opts of [{}, { open: false, practice: true }]) {
+        const r = order(own, { symbol: "TCS", side: "sell", kind: "stop", qty: 10, price }, 3500, opts);
+        assert.equal(r.ok, false);
+        assert.equal(r.fill, undefined);
+        assert.equal(r.state, own);
+        assert.equal(r.error, "Set the trigger below the current price (₹3,500.00).");
+      }
+    }
+    const ok = order(own, { symbol: "TCS", side: "sell", kind: "stop", qty: 10, price: 3499.95 }, 3500);
+    assert.equal(ok.ok, true);
+    assert.ok(ok.pending);
   });
 });
 
@@ -570,7 +583,9 @@ describe("tutorial: guided first trade", () => {
     assert.equal(s.tutorial.step, 1);
     s = applyEvent(s, { type: "stock_selected", symbol: "TCS" }, NOW).state;
     assert.equal(s.tutorial.step, 2);
-    s = applyEvent(s, { type: "order_placed", order: null, kind: "market", amo: false }, NOW).state;
+    s = applyEvent(s, { type: "order_placed", order: null, kind: "limit", amo: false }, NOW).state;
+    assert.equal(s.tutorial.step, 2, "a waiting order does not move the tutorial on");
+    s = trade(s, "TCS", "buy", 5, 3500).state;
     assert.equal(s.tutorial.step, 3);
     assert.equal(s.tutorial.done, false);
     const xpBefore = s.xp;
@@ -579,7 +594,9 @@ describe("tutorial: guided first trade", () => {
     assert.equal(done.state.tutorial.step, 4);
     assert.equal(done.state.tutorial.done, true);
     const firstSteps = BADGES.find((b) => b.id === "first_steps")!;
-    assert.equal(done.state.xp, xpBefore + TUTORIAL_XP + firstSteps.xp);
+    const missionXp = done.notes.filter((n) => n.kind === "xp" && n.text.endsWith("Daily mission"))
+      .reduce((sum, n) => sum + Number(/\+(\d+)/.exec(n.text)![1]), 0);
+    assert.equal(done.state.xp, xpBefore + TUTORIAL_XP + firstSteps.xp + missionXp);
     assert.ok(done.state.badges.first_steps);
     assert.ok(done.notes.some((n) => n.kind === "xp" && n.text.includes(`+${TUTORIAL_XP} XP`)));
 
@@ -776,14 +793,37 @@ describe("applyMarket", () => {
     assert.equal(again.notes.filter((n) => n.kind === "badge").length, 0);
   });
 
-  test("Beat the Nifty needs a day and a lead over the index", () => {
-    let s = trade(initialState(NOW), "ITC", "buy", 100, 400).state;
+  test("Beat the Nifty needs 7 days, half the money in stocks and a lead over the index", () => {
+    const DAY = 86_400_000;
+    // ₹6,00,600 in ITC: 60% of the portfolio in stocks.
+    let s = trade(initialState(NOW), "ITC", "buy", 1500, 400).state;
     s = applyMarket(s, { ITC: quote("ITC", 400) }, quote("NIFTY 50", 24_000), NOW).state;
-    // Same day: no badge even if ahead.
-    const sameDay = applyMarket(s, { ITC: quote("ITC", 500) }, quote("NIFTY 50", 24_000), NOW + 3_600_000);
-    assert.equal(sameDay.state.badges.beat_nifty, undefined);
-    const nextDay = applyMarket(s, { ITC: quote("ITC", 500) }, quote("NIFTY 50", 24_000), NOW + 2 * 86_400_000);
-    assert.ok(nextDay.state.badges.beat_nifty);
+    const ahead = { ITC: quote("ITC", 440) };
+    for (const days of [1, 2, 6.9]) {
+      const early = applyMarket(s, ahead, quote("NIFTY 50", 24_000), NOW + days * DAY);
+      assert.equal(early.state.badges.beat_nifty, undefined, `${days} days is too soon`);
+    }
+    const week = applyMarket(s, ahead, quote("NIFTY 50", 24_000), NOW + 7 * DAY);
+    assert.ok(week.state.badges.beat_nifty);
+    // Behind the index: no badge.
+    const behind = applyMarket(s, ahead, quote("NIFTY 50", 30_000), NOW + 8 * DAY);
+    assert.equal(behind.state.badges.beat_nifty, undefined);
+  });
+
+  test("Beat the Nifty is not earned by sitting mostly in cash while the index falls", () => {
+    const DAY = 86_400_000;
+    let s = trade(initialState(NOW), "ITC", "buy", 1, 100).state;     // one share, nearly all cash
+    s = applyMarket(s, { ITC: quote("ITC", 100) }, quote("NIFTY 50", 24_000), NOW).state;
+    const r = applyMarket(s, { ITC: quote("ITC", 100) }, quote("NIFTY 50", 20_000), NOW + 30 * DAY);
+    assert.equal(r.state.badges.beat_nifty, undefined);
+  });
+
+  test("Beat the Nifty counts game age from creation, not only from the benchmark start", () => {
+    const DAY = 86_400_000;
+    let s = trade(initialState(NOW), "ITC", "buy", 1500, 400).state;
+    s = applyMarket(s, { ITC: quote("ITC", 400) }, quote("NIFTY 50", 24_000), NOW).state;
+    const young = { ...s, createdAt: NOW + 3 * DAY };
+    assert.equal(applyMarket(young, { ITC: quote("ITC", 440) }, quote("NIFTY 50", 24_000), NOW + 8 * DAY).state.badges.beat_nifty, undefined);
   });
 });
 
@@ -845,7 +885,9 @@ describe("steady_hand", () => {
     assert.equal(s.badges.steady_hand, undefined, "not before the lesson");
     const r = applyEvent(s, doneLesson, NOW);
     assert.ok(r.state.badges.steady_hand);
-    assert.ok(r.notes.some((n) => n.text.includes("Steady Hand")));
+    const name = BADGES.find((b) => b.id === "steady_hand")!.name;
+    assert.equal(name, "Balanced Builder");
+    assert.ok(r.notes.some((n) => n.text.includes(name)));
   });
 
   test("not earned with fewer than 3 holdings", () => {
@@ -905,5 +947,251 @@ describe("loadState: riskReviews", () => {
     }
     const ok = { ...initialState(1), stats: { ...initialState(1).stats, riskReviews: 4 } };
     assert.equal(loadState(JSON.stringify(ok), NOW).stats.riskReviews, 4);
+  });
+});
+
+// ---------------------------------------------------------------- fix round F1
+
+describe("F1: tutorial flow", () => {
+  test("step 2 text asks for a familiar company without naming picks", () => {
+    assert.equal(TUTORIAL_STEPS[1].body, "Open the Market tab and tap a company whose products or services you know. Any stock works for practice.");
+  });
+
+  test("a first trade moves the tutorial to step 3 even from step 0", () => {
+    const s = trade(initialState(NOW), "TCS", "buy", 1, 3500).state;
+    assert.equal(s.tutorial.step, 3);
+    assert.equal(s.tutorial.done, false);
+  });
+
+  test("a waiting order (order_placed) does not advance the tutorial", () => {
+    let s = applyAll(initialState(NOW), [{ type: "tutorial_start" }, { type: "stock_selected", symbol: "TCS" }]).state;
+    const r = order(s, { symbol: "TCS", side: "buy", kind: "limit", qty: 1, price: 3000 }, 3500);
+    assert.ok(r.pending);
+    s = applyAll(r.state, r.events).state;
+    assert.equal(s.tutorial.step, 2);
+  });
+
+  test("tutorial_start with existing fills jumps to step 3", () => {
+    const traded = { ...trade(initialState(NOW), "TCS", "buy", 1, 3500).state, tutorial: { step: 0, done: false, dismissed: true } };
+    const s = applyEvent(traded, { type: "tutorial_start" }, NOW).state;
+    assert.equal(s.tutorial.step, 3);
+    assert.equal(s.tutorial.dismissed, false);
+  });
+
+  test("portfolio_opened completes the tutorial only once there is a fill", () => {
+    const noFills: GameState = { ...initialState(NOW), tutorial: { step: 3, done: false, dismissed: false } };
+    const a = applyEvent(noFills, { type: "portfolio_opened" }, NOW);
+    assert.equal(a.state.tutorial.done, false);
+    assert.equal(a.state.tutorial.step, 3);
+    assert.equal(a.state.xp, 0);
+    const withFill = { ...noFills, fills: [fakeFill("TCS")] };
+    const b = applyEvent(withFill, { type: "portfolio_opened" }, NOW);
+    assert.equal(b.state.tutorial.done, true);
+  });
+
+  test("tutorial_dismiss sets dismissed; tutorial_start clears it", () => {
+    const a = applyEvent(initialState(NOW), { type: "tutorial_dismiss" }, NOW);
+    assert.equal(a.state.tutorial.dismissed, true);
+    assert.equal(a.state.tutorial.step, 0);
+    const again = applyEvent(a.state, { type: "tutorial_dismiss" }, NOW);
+    assert.equal(again.state, a.state, "repeat dismiss changes nothing");
+    const b = applyEvent(a.state, { type: "tutorial_start" }, NOW);
+    assert.equal(b.state.tutorial.dismissed, false);
+    assert.equal(b.state.tutorial.step, 1);
+    // A finished tutorial can be un-hidden but stays finished.
+    const finished: GameState = { ...initialState(NOW), tutorial: { step: 4, done: true, dismissed: true } };
+    assert.deepEqual(applyEvent(finished, { type: "tutorial_start" }, NOW).state.tutorial, { step: 4, done: true, dismissed: false });
+  });
+});
+
+describe("F1: Patient Buyer needs a waiting limit order", () => {
+  test("a limit order that fills at once does not earn it", () => {
+    const r = trade(initialState(NOW), "TCS", "buy", 1, 3500);
+    const lim = order(r.state, { symbol: "TCS", side: "buy", kind: "limit", qty: 1, price: 3600 }, 3500);
+    assert.ok(lim.fill);
+    assert.equal(lim.fill.waited, undefined);
+    const s = applyAll(lim.state, lim.events).state;
+    assert.equal(s.badges.limit_pro, undefined);
+  });
+
+  test("a limit order filled by processPending sets waited and earns it", () => {
+    const lim = order(initialState(NOW), { symbol: "TCS", side: "buy", kind: "limit", qty: 1, price: 3400 }, 3500);
+    const p = processPending(lim.state, { TCS: quote("TCS", 3390) }, true, NOW);
+    assert.equal(p.state.fills[0].waited, true);
+    const s = applyAll(p.state, p.events).state;
+    assert.ok(s.badges.limit_pro);
+  });
+
+  test("a waiting market order (AMO) sets waited but is not a limit order", () => {
+    const amo = order(initialState(NOW), { symbol: "TCS", side: "buy", kind: "market", qty: 1 }, 3500, { open: false });
+    const p = processPending(amo.state, { TCS: quote("TCS", 3500) }, true, NOW);
+    assert.equal(p.state.fills[0].waited, true);
+    assert.equal(applyAll(p.state, p.events).state.badges.limit_pro, undefined);
+  });
+});
+
+describe("F1: trade XP", () => {
+  test("the daily cap is 3 trades", () => {
+    assert.equal(DAILY_TRADE_XP_CAP, 3);
+  });
+
+  test("selling shares bought the same IST day gives no trade XP and does not use the cap", () => {
+    const bought = trade(initialState(NOW), "TCS", "buy", 10, 3500).state;
+    const sold = trade(bought, "TCS", "sell", 5, 3510, NOW + 60_000);
+    assert.ok(!sold.notes.some((n) => /XP · Sold TCS/.test(n.text)));
+    assert.equal(sold.state.stats.tradeXpCount, 1);
+    // Next IST day the same shares earn XP when sold.
+    const tomorrow = ist(2026, 12, 22, 10);
+    const r = trade(sold.state, "TCS", "sell", 5, 3520, tomorrow);
+    assert.ok(r.notes.some((n) => /^\+15 XP · Sold TCS/.test(n.text)));
+  });
+
+  test("selling one stock is not blocked by buying another stock that day", () => {
+    const old = trade(initialState(NOW), "TCS", "buy", 10, 3500).state;
+    const tomorrow = ist(2026, 12, 22, 10);
+    const s = trade(old, "ITC", "buy", 10, 400, tomorrow).state;
+    const r = trade(s, "TCS", "sell", 5, 3520, tomorrow + 60_000);
+    assert.ok(r.notes.some((n) => /^\+15 XP · Sold TCS/.test(n.text)));
+  });
+});
+
+describe("F1: lesson mission", () => {
+  test("Finish a lesson needs a score above 0", () => {
+    const date = dateWithMission("lesson");
+    const now = Date.parse(date + "T06:00:00Z");
+    const zero = applyEvent(initialState(now), { type: "lesson_done", id: "what-is-a-share", score: 0, total: 3 }, now);
+    assert.ok(!zero.state.missions.done.includes("lesson"));
+    const one = applyEvent(zero.state, { type: "lesson_done", id: "what-is-a-share", score: 1, total: 3 }, now);
+    assert.ok(one.state.missions.done.includes("lesson"));
+  });
+});
+
+describe("F1: P&L adds up", () => {
+  test("realized + unrealized equals total P&L after buys at different prices and partial sells", () => {
+    let s = initialState(NOW);
+    const steps: [string, "buy" | "sell", number, number][] = [
+      ["ITC", "buy", 50_000, 9.0], ["ITC", "buy", 50_000, 9.01], ["TCS", "buy", 7, 3511.35],
+      ["ITC", "sell", 33_333, 9.05], ["TCS", "buy", 3, 3488.8], ["TCS", "sell", 4, 3600.05], ["ITC", "sell", 66_667, 8.95],
+    ];
+    for (const [sym, side, qty, px] of steps) {
+      const r = order(s, { symbol: sym, side, kind: "market", qty }, px);
+      assert.equal(r.ok, true, r.error);
+      s = r.state;
+      const quotes = { ITC: quote("ITC", 9.02), TCS: quote("TCS", 3550.5) };
+      const sum = portfolioSummary(s, quotes);
+      const pnl = sum.total - START_CASH;
+      assert.ok(Math.abs(s.realizedTotal + sum.unrealized - pnl) < 1, `gap after ${sym} ${side}: ${s.realizedTotal + sum.unrealized - pnl}`);
+    }
+    assert.equal(s.holdings.ITC, undefined);
+  });
+});
+
+describe("F1: reserved cash and stale prices", () => {
+  test("a waiting market buy still reserves cash at its placed price when no quote is loaded", () => {
+    const amo = order(initialState(NOW), { symbol: "ITC", side: "buy", kind: "market", qty: 100 }, 400, { open: false });
+    assert.equal(amo.pending?.refPrice, 400);
+    assert.equal(reservedCash(amo.state, {}), 40_040);
+    // A live quote wins over the placed price.
+    assert.equal(reservedCash(amo.state, { ITC: quote("ITC", 500) }), 50_050);
+    // So a second order with no quotes can't spend that cash.
+    const big = placeOrder(amo.state, { symbol: "INFY", side: "buy", kind: "limit", qty: 640, price: 1500 },
+      { quote: undefined, quotes: {}, marketOpen: false, practiceFill: false, now: NOW });
+    assert.equal(big.ok, false);
+  });
+
+  test("processPending does not fill on a stale quote", () => {
+    const lim = order(initialState(NOW), { symbol: "TCS", side: "buy", kind: "limit", qty: 1, price: 3400 }, 3500);
+    const stale = processPending(lim.state, { TCS: quote("TCS", 3000, { stale: true }) }, true, NOW);
+    assert.equal(stale.state.pending.length, 1);
+    assert.deepEqual(stale.events, []);
+    const fresh = processPending(lim.state, { TCS: quote("TCS", 3000, { stale: false }) }, true, NOW);
+    assert.equal(fresh.state.pending.length, 0);
+  });
+});
+
+describe("F1: loadState keeps only valid entries", () => {
+  test("drops bad holdings, pending orders and fills, and never throws", () => {
+    const good = trade(initialState(NOW), "TCS", "buy", 3, 3500).state;
+    const goodPending = order(good, { symbol: "TCS", side: "sell", kind: "stop", qty: 3, price: 3000 }, 3500).pending!;
+    const raw = {
+      ...good,
+      holdings: {
+        ...good.holdings,
+        NOTASTOCK: { qty: 1, avg: 10, firstBought: 1 },
+        constructor: { qty: 1, avg: 10, firstBought: 1 },
+        __proto__x: 1,
+        ITC: { qty: 0, avg: 10, firstBought: 1 },
+        INFY: { qty: 5, avg: -1, firstBought: 1 },
+        HDFCBANK: { qty: "5", avg: 10, firstBought: 1 },
+        RELIANCE: null,
+      },
+      pending: [goodPending, null, 5, { ...goodPending, id: 7 }, { ...goodPending, side: "hold" }, { ...goodPending, qty: Number.NaN }, { ...goodPending, kind: "magic" }],
+      fills: [...good.fills, "x", { ...good.fills[0], price: "1" }, { ...good.fills[0], side: 3 }, { ...good.fills[0], symbol: null }],
+    };
+    const s = loadState(JSON.stringify(raw), NOW);
+    assert.deepEqual(Object.keys(s.holdings), ["TCS"]);
+    assert.deepEqual(s.pending, [goodPending]);
+    assert.deepEqual(s.fills, good.fills);
+  });
+
+  test("bad streak, missions, tutorial and stats fall back to defaults", () => {
+    const base = initialState(1);
+    const s = loadState(JSON.stringify({
+      ...base,
+      streak: { last: 5, count: "3" },
+      missions: { date: 20261221, done: ["buy"] },
+      tutorial: { step: "2", done: "yes", dismissed: 1 },
+      stats: { ...base.stats, limitPlaced: "9", tradeXpDate: 4 },
+      badges: { first_trade: "today", scholar: 5 },
+      lessonsDone: { a: { at: 1, score: 2, total: 3 }, b: { score: "x" } },
+    }), NOW);
+    assert.deepEqual(s.streak, { last: "", count: 0 });
+    assert.deepEqual(s.missions, { date: "2026-12-21", done: [] });
+    assert.deepEqual(s.tutorial, { step: 0, done: false, dismissed: false });
+    assert.equal(s.stats.limitPlaced, 0);
+    assert.equal(s.stats.tradeXpDate, "");
+    assert.deepEqual(s.badges, { scholar: 5 });
+    assert.deepEqual(Object.keys(s.lessonsDone), ["a"]);
+    assert.doesNotThrow(() => applyEvent(s, { type: "visit" }, NOW));
+  });
+
+  test("odd JSON never throws", () => {
+    for (const raw of ['{"version":1,"cash":1,"holdings":{"TCS":5}}', '{"version":1,"cash":1,"holdings":{},"pending":{}}',
+      '{"version":1,"cash":1,"holdings":{},"missions":{"date":"x","done":[1,"buy"]}}']) {
+      assert.doesNotThrow(() => loadState(raw, NOW));
+    }
+    assert.deepEqual(loadState('{"version":1,"cash":1,"holdings":{},"missions":{"date":"x","done":[1,"buy"]}}', NOW).missions, { date: "x", done: ["buy"] });
+  });
+});
+
+describe("F1: visit is safe to repeat", () => {
+  test("a repeated visit on the same day returns the same state object", () => {
+    const a = applyEvent(initialState(NOW), { type: "visit" }, NOW).state;
+    const b = applyEvent(a, { type: "visit" }, NOW + 15_000);
+    assert.equal(b.state, a);
+    assert.deepEqual(b.notes, []);
+  });
+
+  test("a visit after IST midnight in an open tab keeps the streak going", () => {
+    let s = applyEvent(initialState(NOW), { type: "visit" }, ist(2026, 12, 21, 23, 59)).state;
+    for (let i = 0; i < 5; i++) s = applyEvent(s, { type: "visit" }, ist(2026, 12, 21, 23, 59) + i * 1000).state;
+    s = applyEvent(s, { type: "visit" }, ist(2026, 12, 22, 0, 0)).state;
+    assert.deepEqual(s.streak, { last: "2026-12-22", count: 2 });
+  });
+});
+
+describe("F1: badge text and levels", () => {
+  const byId = (id: string) => BADGES.find((b) => b.id === id)!;
+  test("badge copy and XP", () => {
+    assert.equal(byId("planner").desc, "Queue an order for the next market open (untick Practice fill)");
+    assert.equal(byId("profit_taker").desc, "Sell shares for a profit");
+    assert.equal(byId("steady_hand").name, "Balanced Builder");
+    assert.equal(byId("ten_percent").xp, 60);
+  });
+
+  test("level thresholds", () => {
+    assert.deepEqual(LEVELS.map((l) => l.xp), [0, 100, 250, 450, 700, 1000, 1500, 2200, 3200, 4500]);
+    assert.equal(levelFor(1499).level, 6);
+    assert.equal(levelFor(4500).level, 10);
   });
 });

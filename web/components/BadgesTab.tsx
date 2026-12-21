@@ -52,7 +52,7 @@ export default function BadgesTab() {
       <section className="card" aria-labelledby="level-heading">
         <div className="spread">
           <div>
-            <div className="card-title" id="level-heading">Your level</div>
+            <h2 className="card-title" id="level-heading">Your level</h2>
             <div className={styles.levelLine}>
               <span className={styles.levelNum}>Level {lvl.level}</span>
               <span className="pill pill-accent">{lvl.title}</span>

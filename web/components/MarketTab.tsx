@@ -3,6 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { useGame } from "@/components/GameProvider";
 import Sparkline from "@/components/Sparkline";
+import TutorialCard from "@/components/TutorialCard";
 import { SECTORS, STOCKS, type Sector, type StockInfo } from "@/lib/stocks";
 import { count, istTime, pct, rupees, signedRupees, toneOf } from "@/lib/format";
 import styles from "./MarketTab.module.css";
@@ -36,6 +37,7 @@ function byNumber(a: number | undefined, b: number | undefined, dir: 1 | -1) {
 export default function MarketTab() {
   const {
     state, quotes, index, market, pricesAt, priceError, loadingPrices, refreshPrices, selectStock,
+    tutorialHidden, pricesStale,
   } = useGame();
   const [query, setQuery] = useState("");
   const [sector, setSector] = useState<Sector | "All">("All");
@@ -79,6 +81,8 @@ export default function MarketTab() {
 
   return (
     <div className="stack">
+      {!state.tutorial.done && !tutorialHidden ? <TutorialCard compact /> : null}
+
       {/* Nifty 50 + market status */}
       <section className={`card ${styles.hero}`} aria-labelledby="nifty-title">
         <div className={styles.heroMain}>
@@ -103,8 +107,8 @@ export default function MarketTab() {
           )}
         </div>
         <p className="small muted" style={{ margin: 0 }}>
-          The Nifty 50 tracks 50 of India&apos;s biggest companies on the NSE. If it is up,
-          most large companies had a good day so far.
+          The Nifty 50 tracks 50 large companies on the NSE, weighted by size. If it is up,
+          its biggest stocks gained overall, though some can still be down.
         </p>
         <div className={styles.statusRow}>
           <div className="row" style={{ gap: 8 }}>
@@ -115,7 +119,8 @@ export default function MarketTab() {
             </span>
           </div>
           <div className="row" style={{ gap: 8 }}>
-            <span className="tiny muted" aria-live="polite">
+            {pricesStale ? <span className="pill pill-gold">Prices may be out of date</span> : null}
+            <span className="tiny muted">
               {pricesAt
                 ? <>Prices as of {istTime(pricesAt)} IST · may be delayed a few minutes</>
                 : "Loading live prices…"}

@@ -1,6 +1,6 @@
-import { test, describe } from "node:test";
+import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { quoteFromChart } from "../lib/market/yahoo.ts";
+import { HOST_TIMEOUT_MS, quoteFromChart, yahooProvider } from "../lib/market/yahoo.ts";
 
 type Chart = Parameters<typeof quoteFromChart>[0];
 
@@ -73,7 +73,7 @@ describe("quoteFromChart", () => {
     assert.equal(q.low52, null);
     assert.equal(q.volume, null);
     assert.deepEqual(q.spark, []);
-    assert.equal(typeof q.time, "number");
+    assert.equal(q.time, 0); // unknown, never "now"
   });
 
   test("a close at the end of the closes array with no timestamp is ignored", () => {
@@ -112,5 +112,66 @@ describe("quoteFromChart", () => {
     const q = quoteFromChart(f)!;
     assert.equal(q.price, 3512.4);
     assert.equal(q.dayHigh, null);
+  });
+});
+
+describe("quoteFromChart: volume and time fixes", () => {
+  test("zero volume (the index, quiet feeds) becomes null", () => {
+    const f = fixture();
+    f.meta!.regularMarketVolume = 0;
+    assert.equal(quoteFromChart(f)!.volume, null);
+  });
+
+  test("missing regularMarketTime falls back to the last bar's time", () => {
+    const f = fixture();
+    delete f.meta!.regularMarketTime;
+    // last finite close is at t0 + 1200 s
+    assert.equal(quoteFromChart(f)!.time, (1_797_824_700 + 1200) * 1000);
+  });
+
+  test("no trade time and no bars: time is 0, not Date.now()", () => {
+    const q = quoteFromChart({ meta: { regularMarketPrice: 100, chartPreviousClose: 90 } })!;
+    assert.equal(q.time, 0);
+  });
+});
+
+describe("yahoo fetch", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => { globalThis.fetch = realFetch; });
+
+  const ok = () => Response.json({ chart: { result: [fixture()] } });
+
+  test("a 429 from the first host doesn't try the second", async () => {
+    const urls: string[] = [];
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      urls.push(String(url));
+      return new Response("slow down", { status: 429 });
+    }) as typeof fetch;
+    assert.equal(await yahooProvider.quote("TCS.NS"), null);
+    assert.equal(urls.length, 1);
+  });
+
+  test("other errors fall through to the second host", async () => {
+    const urls: string[] = [];
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      urls.push(String(url));
+      return urls.length === 1 ? new Response("oops", { status: 500 }) : ok();
+    }) as typeof fetch;
+    const q = await yahooProvider.quote("TCS.NS");
+    assert.equal(q?.price, 3512.46);
+    assert.equal(urls.length, 2);
+    assert.match(urls[0], /query1/);
+    assert.match(urls[1], /query2/);
+  });
+
+  test("each host gets a 3 s timeout", async () => {
+    assert.equal(HOST_TIMEOUT_MS, 3_000);
+    let signal: AbortSignal | undefined;
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      signal = init?.signal ?? undefined;
+      return ok();
+    }) as typeof fetch;
+    await yahooProvider.quote("TCS.NS");
+    assert.ok(signal, "fetch got an abort signal");
   });
 });

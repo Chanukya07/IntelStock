@@ -61,7 +61,7 @@ function fillsWhen(o: PendingOrder): string {
 }
 
 export default function PortfolioTab() {
-  const { state, quotes, index, market, setTab, selectStock, cancel } = useGame();
+  const { state, quotes, index, market, setTab, selectStock, cancel, showTutorial } = useGame();
   const [shown, setShown] = useState(HISTORY_PAGE);
 
   const summary = useMemo(() => portfolioSummary(state, quotes), [state, quotes]);
@@ -120,7 +120,7 @@ export default function PortfolioTab() {
           <div className="row" style={{ justifyContent: "center" }}>
             <button type="button" className="btn btn-primary" onClick={() => setTab("market")}>Go to Market</button>
             {!state.tutorial.done && (
-              <button type="button" className="btn" onClick={() => setTab("home")}>Try the guided first trade</button>
+              <button type="button" className="btn" onClick={() => { showTutorial(); setTab("home"); }}>Try the guided first trade</button>
             )}
           </div>
           {!state.tutorial.done && (
@@ -193,7 +193,7 @@ export default function PortfolioTab() {
           sub={niftyPct == null
             ? "Waiting for the Nifty 50 price"
             : <>You {pct(summary.returnPct)} · Nifty {pct(niftyPct)}</>}
-          help="The Nifty 50 tracks India's 50 biggest companies. Comparing with it shows if your picks did better than simply owning the whole market since you started."
+          help="The Nifty 50 tracks 50 large companies on the NSE, weighted by size. Comparing with it shows if your picks did better than simply owning those 50 stocks since you started."
         />
       </section>
 
@@ -211,10 +211,10 @@ export default function PortfolioTab() {
                   <th scope="col">Stock</th>
                   <th scope="col" className="right">Qty</th>
                   <th scope="col" className="right">Avg price</th>
-                  <th scope="col" className="right" title="Last traded price">LTP</th>
+                  <th scope="col" className="right" title="Last traded price">Last price</th>
                   <th scope="col" className="right">Value</th>
                   <th scope="col" className="right">P&amp;L</th>
-                  <th scope="col" className="right">Weight</th>
+                  <th scope="col" className="right">Share of portfolio</th>
                 </tr>
               </thead>
               <tbody>
@@ -233,14 +233,14 @@ export default function PortfolioTab() {
                     </td>
                     <td data-label="Qty" className="right num">{count(r.qty)}</td>
                     <td data-label="Avg price" className="right num">{rupees(r.avg)}</td>
-                    <td data-label="LTP" className="right num">
+                    <td data-label="Last price" className="right num">
                       {r.ltp != null ? rupees(r.ltp) : <span className="pill pill-gold">price unavailable</span>}
                     </td>
                     <td data-label="Value" className="right num">{rupees(r.value, 0)}</td>
                     <td data-label="P&L" className={`right num ${toneOf(r.pl)}`}>
                       {signedRupees(r.pl, 0)}<span className={`tiny ${styles.block}`}>{pct(r.plPct)}</span>
                     </td>
-                    <td data-label="Weight" className="right num">{r.weight.toFixed(1)}%</td>
+                    <td data-label="Share of portfolio" className="right num">{r.weight.toFixed(1)}%</td>
                   </tr>
                 ))}
               </tbody>
@@ -254,7 +254,7 @@ export default function PortfolioTab() {
                   <td data-label="P&L" className={`right num ${toneOf(summary.unrealized)}`}>
                     {signedRupees(summary.unrealized, 0)}<span className={`tiny ${styles.block}`}>{pct(unrealPct)}</span>
                   </td>
-                  <td data-label="Weight" className="right num">
+                  <td data-label="Share of portfolio" className="right num">
                     {summary.total > 0 ? ((summary.holdingsValue / summary.total) * 100).toFixed(1) : "0.0"}%
                   </td>
                 </tr>
@@ -323,13 +323,18 @@ export default function PortfolioTab() {
                       <span className={`pill ${o.side === "buy" ? "chip-up" : "chip-down"}`}>{o.side === "buy" ? "Buy" : "Sell"}</span>
                       <strong>{count(o.qty)} × {o.symbol}</strong>
                       <span className="pill">{KIND_LABEL[o.kind]}</span>
-                      {o.amo && <span className="pill pill-accent" title="Placed while the market was closed">after-hours</span>}
+                      {o.amo && <span className="pill pill-accent">after-hours</span>}
                     </div>
                     <div className="tiny muted">
                       {info?.name ?? o.symbol} · {o.price != null ? `${o.kind === "stop" ? "Trigger" : "Price"} ${rupees(o.price)}` : "At market price"}
                       {" · "}Now {ltp != null ? rupees(ltp) : "price unavailable"} · Placed {istDateTime(o.placedAt)}
                     </div>
                     <div className="tiny">{fillsWhen(o)}</div>
+                    {o.amo && (
+                      <div className="tiny muted">
+                        After-hours means you placed it while the market was closed, so it waits for the next market open.
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"

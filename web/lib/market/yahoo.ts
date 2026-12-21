@@ -32,15 +32,20 @@ interface ChartResult {
   indicators?: { quote?: { close?: (number | null)[] }[] };
 }
 
+/** Each Yahoo host gets this long before we give up on it. */
+export const HOST_TIMEOUT_MS = 3_000;
+
 async function fetchChart(symbol: string, range: string, interval: string): Promise<ChartResult | null> {
   const path = `/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}&includePrePost=false`;
   for (const host of HOSTS) {
     try {
       const res = await fetch(host + path, {
         headers: { "User-Agent": UA, Accept: "application/json" },
-        signal: AbortSignal.timeout(6000),
+        signal: AbortSignal.timeout(HOST_TIMEOUT_MS),
         cache: "no-store",
       });
+      // Rate limited: the other host shares the same limit, so don't pile on.
+      if (res.status === 429) return null;
       if (!res.ok) continue;
       const json = (await res.json()) as { chart?: { result?: ChartResult[] | null } };
       const result = json.chart?.result?.[0];
@@ -83,8 +88,10 @@ export function quoteFromChart(r: ChartResult): ProviderQuote | null {
     dayLow: finite(m.regularMarketDayLow) ? m.regularMarketDayLow : null,
     high52: finite(m.fiftyTwoWeekHigh) ? m.fiftyTwoWeekHigh : null,
     low52: finite(m.fiftyTwoWeekLow) ? m.fiftyTwoWeekLow : null,
-    volume: finite(m.regularMarketVolume) ? m.regularMarketVolume : null,
-    time: finite(m.regularMarketTime) ? m.regularMarketTime * 1000 : Date.now(),
+    // Yahoo reports 0 volume for the index and for some quiet feeds: treat it as unknown.
+    volume: finite(m.regularMarketVolume) && m.regularMarketVolume > 0 ? m.regularMarketVolume : null,
+    // No trade time: use the last bar's time; with no bars, 0 (unknown), never "now".
+    time: finite(m.regularMarketTime) ? m.regularMarketTime * 1000 : points.at(-1)?.t ?? 0,
     spark: points.map((p) => p.c),
   };
 }
