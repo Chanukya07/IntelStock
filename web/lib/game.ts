@@ -29,6 +29,7 @@ export interface Fill {
 export interface Stats {
   limitPlaced: number; stopPlaced: number; amoPlaced: number;
   chartsViewed: number; coachUsed: number; tradeXpDate: string; tradeXpCount: number;
+  riskReviews: number;       // times the risk report was opened
 }
 export interface GameState {
   version: 1;
@@ -58,7 +59,8 @@ export type GameEvent =
   | { type: "coach_used" }
   | { type: "lesson_done"; id: string; score: number; total: number }
   | { type: "order_placed"; order: PendingOrder | null; kind: OrderKind; amo: boolean }
-  | { type: "trade"; fill: Fill; newSector: boolean };
+  | { type: "trade"; fill: Fill; newSector: boolean }
+  | { type: "risk_reviewed"; score: number };
 
 export interface Note { kind: "xp" | "badge" | "level" | "mission" | "info" | "error"; text: string }
 
@@ -80,7 +82,7 @@ export function initialState(now: number): GameState {
     streak: { last: "", count: 0 },
     tutorial: { step: 0, done: false, dismissed: false },
     benchmark: { niftyStart: null, startedAt: null },
-    stats: { limitPlaced: 0, stopPlaced: 0, amoPlaced: 0, chartsViewed: 0, coachUsed: 0, tradeXpDate: "", tradeXpCount: 0 },
+    stats: { limitPlaced: 0, stopPlaced: 0, amoPlaced: 0, chartsViewed: 0, coachUsed: 0, tradeXpDate: "", tradeXpCount: 0, riskReviews: 0 },
     nextId: 1,
   };
 }
@@ -106,7 +108,11 @@ export function loadState(raw: string | null, now: number): GameState {
       realizedTotal: typeof v.realizedTotal === "number" && Number.isFinite(v.realizedTotal) ? v.realizedTotal : 0,
       xp: typeof v.xp === "number" && Number.isFinite(v.xp) ? v.xp : 0,
       nextId: typeof v.nextId === "number" && Number.isFinite(v.nextId) ? v.nextId : base.nextId,
-      stats: { ...base.stats, ...(isObj(v.stats) ? v.stats : {}) },
+      stats: (() => {
+        const st = { ...base.stats, ...(isObj(v.stats) ? v.stats : {}) };
+        if (typeof st.riskReviews !== "number" || !Number.isFinite(st.riskReviews)) st.riskReviews = 0;
+        return st;
+      })(),
       tutorial: { ...base.tutorial, ...(isObj(v.tutorial) ? v.tutorial : {}) },
       benchmark: { ...base.benchmark, ...(isObj(v.benchmark) ? v.benchmark : {}) },
       missions: isObj(v.missions) && Array.isArray(v.missions!.done) ? v.missions! : base.missions,
@@ -358,6 +364,7 @@ export const TUTORIAL_STEPS = [
   { title: "Check your portfolio", body: "Open the Portfolio tab to see your shares, what you paid and your profit or loss." },
 ];
 export const TUTORIAL_XP = 50;
+export const RISK_REVIEW_XP = 20;            // first time the player opens the risk report
 
 // ---------- badges ----------
 
@@ -379,8 +386,17 @@ export const BADGES: BadgeDef[] = [
   { id: "hodl", name: "Steady Hands", icon: "🪨", desc: "Hold a stock for 7 days", xp: 80 },
   { id: "beat_nifty", name: "Beat the Nifty", icon: "🏆", desc: "Have a better return than the Nifty 50 since you started", xp: 120 },
   { id: "ten_percent", name: "Up 10%", icon: "🚀", desc: "Grow your portfolio to ₹11 lakh", xp: 200 },
+  { id: "risk_aware", name: "Risk Aware", icon: "📉", desc: "Open your portfolio's risk report", xp: 40 },
+  { id: "steady_hand", name: "Steady Hand", icon: "⚖️", desc: "Finish the risk lesson and hold 3+ stocks with none above 40% of your holdings", xp: 80 },
 ];
 const BADGE_BY_ID = Object.fromEntries(BADGES.map((b) => [b.id, b]));
+
+/** Largest single holding as a share of all holdings, valued at the live price when known, else at average cost. */
+export function maxHoldingWeight(s: GameState, quotes: Record<string, Quote> = {}): number {
+  const values = Object.entries(s.holdings).map(([sym, h]) => h.qty * (quotes[sym]?.price ?? h.avg));
+  const total = values.reduce((a, b) => a + b, 0);
+  return total > 0 ? Math.max(...values) / total : 0;
+}
 
 function earnedNow(s: GameState, now: number, market?: { quotes: Record<string, Quote>; index: Quote | null }): string[] {
   const ids: string[] = [];
@@ -399,6 +415,10 @@ function earnedNow(s: GameState, now: number, market?: { quotes: Record<string, 
   if (s.streak.count >= 3) ids.push("streak3");
   if (s.streak.count >= 7) ids.push("streak7");
   if (Object.values(s.holdings).some((h) => now - h.firstBought >= 7 * 86_400_000)) ids.push("hodl");
+  if ((s.stats.riskReviews ?? 0) > 0) ids.push("risk_aware");
+  if (s.lessonsDone["measuring-risk"] && Object.keys(s.holdings).length >= 3 && maxHoldingWeight(s, market?.quotes) <= 0.4 + 1e-9) {
+    ids.push("steady_hand");
+  }
   if (market) {
     const sum = portfolioSummary(s, market.quotes);
     if (sum.priced && s.fills.length > 0) {
@@ -502,6 +522,12 @@ export function applyEvent(s0: GameState, ev: GameEvent, now: number): { state: 
       s = { ...s, stats: st };
       if (earns) s = addXp(s, XP.trade, ev.fill.side === "buy" ? `Bought ${ev.fill.symbol}` : `Sold ${ev.fill.symbol}`, notes);
       if (!s.tutorial.done && (s.tutorial.step === 1 || s.tutorial.step === 2)) s = { ...s, tutorial: { ...s.tutorial, step: 3 } };
+      break;
+    }
+    case "risk_reviewed": {
+      const before = s.stats.riskReviews ?? 0;
+      s = { ...s, stats: { ...s.stats, riskReviews: before + 1 } };
+      if (before === 0) s = addXp(s, RISK_REVIEW_XP, "Checked your risk", notes);
       break;
     }
   }

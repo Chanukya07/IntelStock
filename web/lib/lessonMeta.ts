@@ -8,6 +8,7 @@ export const LESSON_IDS = [
   "profit-and-loss",
   "diversification",
   "risk-and-stop-loss",
+  "measuring-risk",
   "costs-and-emotions",
 ] as const;
 export type LessonId = (typeof LESSON_IDS)[number];

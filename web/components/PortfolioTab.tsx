@@ -5,6 +5,7 @@ import { useGame } from "@/components/GameProvider";
 import { START_CASH, availableCash, portfolioSummary, reservedCash, round2, type PendingOrder } from "@/lib/game";
 import { STOCK_BY_SYMBOL } from "@/lib/stocks";
 import { count, istDateTime, pct, rupees, signedRupees, toneOf } from "@/lib/format";
+import RiskPanel from "@/components/RiskPanel";
 import styles from "./PortfolioTab.module.css";
 
 const HISTORY_PAGE = 20;
@@ -267,6 +268,8 @@ export default function PortfolioTab() {
           </p>
         )}
       </section>
+
+      <RiskPanel />
 
       {/* 3. Sector mix */}
       <section className="card" aria-labelledby="pf-mix">

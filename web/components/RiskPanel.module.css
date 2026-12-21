@@ -1,0 +1,96 @@
+/* Risk check panel. Global classes (.card, .callout, .pill ...) come from app/globals.css. */
+
+.panel { display: flex; flex-direction: column; gap: 14px; }
+
+/* Level colours (text + background tint). Colour is never the only signal: the level word is always shown. */
+.lvLow { color: var(--up); }
+.lvModerate { color: #facc15; }
+.lvHigh { color: #fb923c; }
+.lvVeryHigh { color: var(--down); }
+.levelPill { border-color: currentColor; background: transparent; font-weight: 700; }
+
+/* Score */
+.scoreBox { display: flex; flex-direction: column; gap: 8px; }
+.scoreHead { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.scoreHead .levelPill { margin-left: auto; }
+.scoreNum { font-size: 2.2rem; font-weight: 850; letter-spacing: -0.03em; line-height: 1; }
+.meter {
+  position: relative; height: 12px; border-radius: 999px; border: 1px solid var(--line);
+  background: linear-gradient(90deg, #22c55e 0%, #22c55e 22%, #facc15 28%, #facc15 47%, #fb923c 53%, #fb923c 72%, #f87171 78%, #f87171 100%);
+}
+.meterMark {
+  position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--text); border: 3px solid var(--bg);
+  transform: translate(-50%, -50%); box-shadow: 0 0 0 1px var(--line);
+  transition: left 0.4s ease;
+}
+.meterScale { display: grid; grid-template-columns: repeat(4, 1fr); }
+.meterScale span:nth-child(2) { text-align: center; }
+.meterScale span:nth-child(3) { text-align: center; }
+.meterScale span:nth-child(4) { text-align: right; }
+.how summary { cursor: pointer; width: fit-content; }
+.how p { margin: 6px 0 0; }
+
+/* Tiles */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+.tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; background: var(--bg-2); }
+.tile :global(.card-title) { margin-bottom: 0; }
+.tileValue { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+
+/* Sections */
+.block { border-top: 1px solid var(--line); padding-top: 12px; }
+.h4 { font-size: 0.95rem; font-weight: 700; margin: 0 0 6px; padding: 0; }
+.twoCol { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+
+/* Concentration bars */
+.bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.barRow { display: flex; flex-direction: column; gap: 3px; }
+.barLabel { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; }
+.barTrack { position: relative; height: 8px; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--line); }
+.barFill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.barOver { background: linear-gradient(90deg, #fb923c, var(--down)); }
+.barLimit { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: 0.55; transform: translateX(-1px); }
+.overText { color: var(--gold); font-weight: 700; }
+.overTag { font-weight: 700; }
+
+/* Stress test: radios styled like the global segmented control */
+.fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.radios {
+  display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px;
+  background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px;
+}
+.radio { position: relative; cursor: pointer; }
+.radio input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.radio span { display: block; padding: 6px 12px; border-radius: 9px; color: var(--muted); font-weight: 600; font-size: 0.9rem; }
+.radio input:checked + span { background: var(--card-2); color: var(--text); }
+.radio input:focus-visible + span { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+
+/* Explanations */
+.explain { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+
+.foot { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border-top: 1px solid var(--line); padding-top: 12px; }
+
+.sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* Loading skeleton */
+.skeleton { display: flex; flex-direction: column; gap: 12px; }
+.skLine, .skBar, .skTile {
+  display: block; border-radius: 8px;
+  background: linear-gradient(90deg, var(--bg-2) 0%, var(--card-2) 50%, var(--bg-2) 100%);
+  background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite;
+}
+.skLine { height: 18px; }
+.skBar { height: 12px; border-radius: 999px; }
+.skTile { height: 96px; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .skLine, .skBar, .skTile { animation: none; }
+  .meterMark { transition: none; }
+}

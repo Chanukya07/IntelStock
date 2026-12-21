@@ -341,6 +341,79 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: "measuring-risk",
+    title: "Measuring risk: VaR, volatility and beta",
+    icon: "📏",
+    minutes: 5,
+    summary: "Put numbers on risk: how much prices swing, a normal bad day, the worst fall, and how your stocks follow the Nifty.",
+    sections: [
+      {
+        heading: "Volatility: how much prices swing",
+        body: "Volatility measures how much a price usually moves up and down. It is worked out from daily price changes and is often shown per year. A stock with 30% yearly volatility moves roughly 2% on a typical day, up or down. Higher volatility means bigger swings both ways, not more profit.",
+      },
+      {
+        heading: "Value at Risk (VaR): a normal bad day",
+        body: "A 1-day 95% VaR of ₹10,000 means: on about 19 out of 20 normal days, you'd lose less than ₹10,000. It is not the most you can lose. On roughly 1 day in 20 the loss is bigger, and VaR doesn't say how much bigger. There are two common ways to work it out. Historical VaR looks at your stocks' real daily moves over the past year and picks the 5th-worst day in every 100. Normal-curve (parametric) VaR assumes moves follow a bell curve and uses the average move and the volatility.",
+      },
+      {
+        heading: "Max drawdown: the worst fall",
+        body: "Max drawdown is the biggest drop from a high point to a later low. If your portfolio grew from ₹1,00,000 to ₹1,30,000 and then fell to ₹91,000, the drawdown is ₹39,000, which is 30% of the ₹1,30,000 peak. It tells you how painful the worst stretch was, and whether you could have sat through it calmly.",
+      },
+      {
+        heading: "Beta: how you move with the Nifty 50",
+        body: "Beta compares a stock's daily moves with the Nifty 50. A beta of 1 means it tends to move about as much as the index. A beta of 1.2 means that when the Nifty falls 1%, the stock has tended to fall about 1.2%. A beta of 0.6 means smaller moves. Beta is an average from the past, so on any single day the stock can do something quite different.",
+      },
+      {
+        heading: "Concentration: too many eggs in one basket",
+        body: "If one stock is a big part of your holdings, say more than 40%, one bad piece of news about that company can hurt your whole portfolio. The same goes for one sector, like having most of your money in banks. Spreading across several stocks and sectors lowers this risk. It can't remove the risk of the whole market falling together.",
+      },
+      {
+        heading: "Stress tests: what if the market falls 10%?",
+        body: "A stress test asks a simple question: if the Nifty 50 fell 10% tomorrow, roughly how much could you lose? With ₹5,00,000 in stocks and a portfolio beta of 1.2, the estimate is about ₹60,000 (₹5,00,000 × 1.2 × 10%). It is a rough guide that helps you see if you are comfortable with the risk you are taking.",
+      },
+      {
+        heading: "What these numbers can't tell you",
+        body: "All of these numbers come from past prices, usually about a year of them. The past doesn't promise the future. Real crashes happen more often and go deeper than a bell curve expects, so a bad day can be much worse than VaR. Money kept in cash doesn't fall with the market, so holding some cash lowers the risk of your whole account.",
+      },
+    ],
+    tryIt: { text: "Open your risk report in the Portfolio tab.", tab: "portfolio" },
+    quiz: [
+      {
+        q: "Your portfolio's 1-day 95% VaR is ₹10,000. What does that mean?",
+        options: [
+          "You can never lose more than ₹10,000 in a day",
+          "On about 19 out of 20 normal days, you'd lose less than ₹10,000",
+          "You will lose ₹10,000 tomorrow",
+          "You will make ₹10,000 on 95% of days",
+        ],
+        answer: 1,
+        explain: "VaR describes a normal bad day, not the worst case. About 1 day in 20 the loss can be bigger.",
+      },
+      {
+        q: "A stock has a beta of 1.5 against the Nifty 50. The Nifty falls 4% today. What is a fair rough guess for the stock?",
+        options: ["It rises about 4%", "It falls about 6%, though not exactly", "It falls exactly 1.5%", "Beta says nothing about it"],
+        answer: 1,
+        explain: "1.5 × 4% = 6%. Beta is a past average, so the real move can differ on any day.",
+      },
+      {
+        q: "Your portfolio grew from ₹1,00,000 to ₹1,50,000, then fell to ₹1,20,000. What was the drawdown?",
+        options: ["20%", "30%", "50%", "Zero, because you're still in profit"],
+        answer: 0,
+        explain: "Drawdown is measured from the peak: ₹30,000 lost from ₹1,50,000 is 20%.",
+      },
+      {
+        q: "Why can a real market crash cause a bigger loss than VaR suggests?",
+        options: [
+          "VaR already includes every possible crash",
+          "VaR is based on past prices, and big crashes are rarer and deeper than a bell curve expects",
+          "VaR only works for mutual funds",
+        ],
+        answer: 1,
+        explain: "VaR looks at normal days in the past. Rare crashes can be far bigger, so treat VaR as a guide, not a limit.",
+      },
+    ],
+  },
+  {
     id: "costs-and-emotions",
     title: "Costs, taxes and your emotions",
     icon: "🧠",

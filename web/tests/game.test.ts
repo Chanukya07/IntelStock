@@ -1,12 +1,14 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
-  BADGES, CHARGE_RATE, DAILY_TRADE_XP_CAP, LEVELS, MAX_QTY, MISSION_POOL, START_CASH, TUTORIAL_XP,
+  BADGES, CHARGE_RATE, DAILY_TRADE_XP_CAP, LEVELS, MAX_QTY, MISSION_POOL, RISK_REVIEW_XP, START_CASH, TUTORIAL_XP,
   applyEvent, applyMarket, availableCash, cancelOrder, chargesFor, initialState, levelFor, loadState,
-  missionsFor, pendingSellQty, placeOrder, processPending, reservedCash,
+  maxHoldingWeight, missionsFor, pendingSellQty, placeOrder, processPending, reservedCash,
   type Fill, type GameEvent, type GameState, type Note, type OrderRequest,
 } from "../lib/game.ts";
 import type { Quote } from "../lib/types.ts";
+import { LESSON_IDS } from "../lib/lessonMeta.ts";
+import { LESSONS } from "../lib/lessons.ts";
 import { ist, quote } from "./helpers.ts";
 
 // Monday 21 Dec 2026, 10:00 IST: market hours.
@@ -782,5 +784,126 @@ describe("applyMarket", () => {
     assert.equal(sameDay.state.badges.beat_nifty, undefined);
     const nextDay = applyMarket(s, { ITC: quote("ITC", 500) }, quote("NIFTY 50", 24_000), NOW + 2 * 86_400_000);
     assert.ok(nextDay.state.badges.beat_nifty);
+  });
+});
+
+// ---------------------------------------------------------------- risk layer
+
+describe("lessons and badges lists", () => {
+  test("9 lessons, matching LESSON_IDS in order, with measuring-risk after risk-and-stop-loss", () => {
+    assert.equal(LESSON_IDS.length, 9);
+    assert.deepEqual(LESSONS.map((l) => l.id), [...LESSON_IDS]);
+    const i = LESSON_IDS.indexOf("risk-and-stop-loss");
+    assert.equal(LESSON_IDS[i + 1], "measuring-risk");
+    const l = LESSONS.find((x) => x.id === "measuring-risk")!;
+    assert.equal(l.quiz.length, 4);
+    for (const q of l.quiz) assert.ok(q.answer >= 0 && q.answer < q.options.length && q.explain.length > 0);
+    assert.deepEqual(l.tryIt, { text: "Open your risk report in the Portfolio tab.", tab: "portfolio" });
+  });
+
+  test("18 badges, the two risk badges last", () => {
+    assert.equal(BADGES.length, 18);
+    assert.deepEqual(BADGES.slice(-2).map((b) => [b.id, b.xp]), [["risk_aware", 40], ["steady_hand", 80]]);
+  });
+});
+
+describe("risk_reviewed", () => {
+  test("counts every review, gives +20 XP only the first time, and awards Risk Aware once", () => {
+    const riskAware = BADGES.find((b) => b.id === "risk_aware")!;
+    const a = applyEvent(initialState(NOW), { type: "risk_reviewed", score: 42 }, NOW);
+    assert.equal(a.state.stats.riskReviews, 1);
+    assert.ok(a.notes.some((n) => n.kind === "xp" && n.text === `+${RISK_REVIEW_XP} XP · Checked your risk`));
+    assert.equal(a.state.badges.risk_aware, NOW);
+    assert.equal(a.state.xp, RISK_REVIEW_XP + riskAware.xp);
+
+    const b = applyEvent(a.state, { type: "risk_reviewed", score: 10 }, NOW + 1);
+    assert.equal(b.state.stats.riskReviews, 2);
+    assert.equal(b.state.xp, a.state.xp);
+    assert.equal(b.notes.length, 0);
+    assert.equal(b.state.badges.risk_aware, NOW);
+  });
+
+  test("a fresh game has riskReviews 0 and no Risk Aware badge", () => {
+    const s = initialState(NOW);
+    assert.equal(s.stats.riskReviews, 0);
+    assert.equal(applyEvent(s, { type: "chart_viewed", symbol: "TCS" }, NOW).state.badges.risk_aware, undefined);
+  });
+});
+
+describe("steady_hand", () => {
+  const doneLesson: GameEvent = { type: "lesson_done", id: "measuring-risk", score: 4, total: 4 };
+
+  function threeStocks() {
+    let s = trade(initialState(NOW), "TCS", "buy", 10, 3000).state;   // ₹30,000
+    s = trade(s, "ITC", "buy", 75, 400).state;                       // ₹30,000
+    s = trade(s, "HDFCBANK", "buy", 20, 1500).state;                 // ₹30,000
+    return s;
+  }
+
+  test("earned with the lesson done and 3 balanced holdings", () => {
+    const s = threeStocks();
+    assert.equal(s.badges.steady_hand, undefined, "not before the lesson");
+    const r = applyEvent(s, doneLesson, NOW);
+    assert.ok(r.state.badges.steady_hand);
+    assert.ok(r.notes.some((n) => n.text.includes("Steady Hand")));
+  });
+
+  test("not earned with fewer than 3 holdings", () => {
+    let s = trade(initialState(NOW), "TCS", "buy", 10, 3000).state;
+    s = trade(s, "ITC", "buy", 75, 400).state;
+    assert.equal(applyEvent(s, doneLesson, NOW).state.badges.steady_hand, undefined);
+  });
+
+  test("not earned when one holding is above 40% at cost", () => {
+    let s = threeStocks();
+    s = trade(s, "TCS", "buy", 10, 3000).state;                      // TCS now ₹60,000 of ₹1,20,000
+    assert.ok(maxHoldingWeight(s) > 0.4);
+    assert.equal(applyEvent(s, doneLesson, NOW).state.badges.steady_hand, undefined);
+  });
+
+  test("applyMarket weighs by live price: a rally can block it, a fall can allow it", () => {
+    const s = applyEvent(threeStocks(), { type: "lesson_done", id: "measuring-risk", score: 1, total: 4 }, NOW).state;
+    assert.ok(s.badges.steady_hand, "balanced at cost");
+    // Start again without the badge to test live weights.
+    const fresh = { ...s, badges: { ...s.badges } };
+    delete fresh.badges.steady_hand;
+    const rally = { TCS: quote("TCS", 9000), ITC: quote("ITC", 400), HDFCBANK: quote("HDFCBANK", 1500) }; // TCS 90k of 150k = 60%
+    assert.equal(applyMarket(fresh, rally, null, NOW).state.badges.steady_hand, undefined);
+
+    let heavy = trade(threeStocks(), "TCS", "buy", 10, 3000).state;  // 50% at cost
+    heavy = applyEvent(heavy, doneLesson, NOW).state;
+    assert.equal(heavy.badges.steady_hand, undefined);
+    const fall = { TCS: quote("TCS", 1500), ITC: quote("ITC", 400), HDFCBANK: quote("HDFCBANK", 1500) }; // TCS 30k of 90k = 33%
+    assert.ok(applyMarket(heavy, fall, null, NOW).state.badges.steady_hand);
+  });
+
+  test("maxHoldingWeight is 0 with no holdings and exactly 0.4 counts", () => {
+    assert.equal(maxHoldingWeight(initialState(NOW)), 0);
+    let s = trade(initialState(NOW), "TCS", "buy", 10, 4000).state;   // ₹40,000
+    s = trade(s, "ITC", "buy", 75, 400).state;                       // ₹30,000
+    s = trade(s, "HDFCBANK", "buy", 20, 1500).state;                 // ₹30,000
+    assert.ok(Math.abs(maxHoldingWeight(s) - 0.4) < 1e-12);
+    assert.ok(applyEvent(s, doneLesson, NOW).state.badges.steady_hand);
+  });
+});
+
+describe("loadState: riskReviews", () => {
+  test("old saves without riskReviews get 0 and keep their other stats", () => {
+    const old = { ...initialState(1), stats: { limitPlaced: 2, stopPlaced: 1, amoPlaced: 0, chartsViewed: 5, coachUsed: 0, tradeXpDate: "", tradeXpCount: 0 } };
+    const s = loadState(JSON.stringify(old), NOW);
+    assert.equal(s.stats.riskReviews, 0);
+    assert.equal(s.stats.chartsViewed, 5);
+    const r = applyEvent(s, { type: "risk_reviewed", score: 5 }, NOW);
+    assert.equal(r.state.stats.riskReviews, 1);
+    assert.ok(r.notes.some((n) => n.text.endsWith("Checked your risk")));
+  });
+
+  test("a non-number riskReviews is reset to 0", () => {
+    for (const bad of ["3", null, true, {}, []]) {
+      const raw = { ...initialState(1), stats: { ...initialState(1).stats, riskReviews: bad } };
+      assert.equal(loadState(JSON.stringify(raw), NOW).stats.riskReviews, 0, JSON.stringify(bad));
+    }
+    const ok = { ...initialState(1), stats: { ...initialState(1).stats, riskReviews: 4 } };
+    assert.equal(loadState(JSON.stringify(ok), NOW).stats.riskReviews, 4);
   });
 });

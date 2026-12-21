@@ -40,3 +40,13 @@ export interface HistoryResponse {
 export type HistoryRange = "1d" | "5d" | "1mo" | "6mo" | "1y";
 
 export interface CoachMessage { role: "user" | "assistant"; content: string }
+
+/** Daily closing prices, oldest first. dates are "YYYY-MM-DD" (IST trading day). */
+export interface Series { dates: string[]; closes: number[] }
+
+export interface ReturnsResponse {
+  series: Record<string, Series>;  // keyed by NSE symbol
+  index: Series;                   // NIFTY 50
+  missing: string[];               // symbols with no daily data this time
+  fetchedAt: number;
+}

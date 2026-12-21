@@ -1,6 +1,6 @@
 // Free market data from Yahoo Finance's public chart endpoint.
 // NSE prices here can be delayed by a few minutes; the UI says so.
-import type { HistoryPoint, HistoryRange } from "../types";
+import type { HistoryPoint, HistoryRange, Series } from "../types";
 import type { MarketProvider, ProviderQuote } from "./provider";
 
 const HOSTS = ["https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com"];
@@ -89,6 +89,39 @@ export function quoteFromChart(r: ChartResult): ProviderQuote | null {
   };
 }
 
+const IST_OFFSET_MS = 330 * 60_000;
+
+/** Unix seconds to the IST calendar day, "YYYY-MM-DD". */
+function istDate(sec: number): string {
+  return new Date(sec * 1000 + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Daily closes from a chart result: IST trading-day dates, ascending, null or <= 0 closes
+ * dropped, and one close per date (the latest bar wins, e.g. a live bar after the daily bar).
+ */
+export function seriesFromChart(r: ChartResult): Series {
+  const ts = r.timestamp ?? [];
+  const closes = r.indicators?.quote?.[0]?.close ?? [];
+  const bars: { t: number; c: number }[] = [];
+  for (let i = 0; i < ts.length; i++) {
+    const c = closes[i];
+    if (finite(ts[i]) && finite(c) && c > 0) bars.push({ t: ts[i], c });
+  }
+  bars.sort((a, b) => a.t - b.t);
+  const byDate = new Map<string, number>();
+  for (const b of bars) byDate.set(istDate(b.t), b.c); // latest bar of the day wins
+  const dates = [...byDate.keys()].sort();
+  return { dates, closes: dates.map((d) => byDate.get(d) as number) };
+}
+
+/** About a year of daily closes. Throws when Yahoo can't be reached. */
+export async function dailySeries(yahooSymbol: string): Promise<Series> {
+  const r = await fetchChart(yahooSymbol, "1y", "1d");
+  if (!r) throw new Error("daily_unavailable");
+  return seriesFromChart(r);
+}
+
 export const yahooProvider: MarketProvider = {
   name: "Yahoo Finance",
   async quote(symbol) {
@@ -102,4 +135,5 @@ export const yahooProvider: MarketProvider = {
     const prevClose = range === "1d" && finite(m.chartPreviousClose) ? m.chartPreviousClose : null;
     return { points: toPoints(r), prevClose };
   },
+  daily: dailySeries,
 };
