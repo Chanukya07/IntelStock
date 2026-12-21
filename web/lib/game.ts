@@ -9,6 +9,7 @@ export const START_CASH = 1_000_000;          // ₹10 lakh
 export const CHARGE_RATE = 0.001;             // 0.1% per trade, a simple stand-in for real charges
 export const MAX_QTY = 100_000;
 export const DAILY_TRADE_XP_CAP = 10;          // trades per day that earn XP
+export const XP = { visit: 10, trade: 15, lesson: 40, perfectQuiz: 20 } as const;
 
 export type Side = "buy" | "sell";
 export type OrderKind = "market" | "limit" | "stop";
@@ -88,19 +89,29 @@ export function initialState(now: number): GameState {
 export function loadState(raw: string | null, now: number): GameState {
   if (!raw) return initialState(now);
   try {
-    const s = JSON.parse(raw) as Partial<GameState>;
-    if (s?.version !== 1 || typeof s.cash !== "number" || !Number.isFinite(s.cash) || typeof s.holdings !== "object") {
+    const s = JSON.parse(raw) as Partial<GameState> | null;
+    const isObj = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
+    if (!isObj(s) || s!.version !== 1 || typeof s!.cash !== "number" || !Number.isFinite(s!.cash) || !isObj(s!.holdings)) {
       return initialState(now);
     }
     const base = initialState(now);
+    const v = s as Partial<GameState>;
     return {
-      ...base, ...s,
-      stats: { ...base.stats, ...(s.stats ?? {}) },
-      tutorial: { ...base.tutorial, ...(s.tutorial ?? {}) },
-      benchmark: { ...base.benchmark, ...(s.benchmark ?? {}) },
-      missions: s.missions ?? base.missions,
-      streak: s.streak ?? base.streak,
-    } as GameState;
+      ...base, ...v,
+      holdings: v.holdings as GameState["holdings"],
+      pending: Array.isArray(v.pending) ? v.pending : [],
+      fills: Array.isArray(v.fills) ? v.fills : [],
+      badges: isObj(v.badges) ? (v.badges as GameState["badges"]) : {},
+      lessonsDone: isObj(v.lessonsDone) ? (v.lessonsDone as GameState["lessonsDone"]) : {},
+      realizedTotal: typeof v.realizedTotal === "number" && Number.isFinite(v.realizedTotal) ? v.realizedTotal : 0,
+      xp: typeof v.xp === "number" && Number.isFinite(v.xp) ? v.xp : 0,
+      nextId: typeof v.nextId === "number" && Number.isFinite(v.nextId) ? v.nextId : base.nextId,
+      stats: { ...base.stats, ...(isObj(v.stats) ? v.stats : {}) },
+      tutorial: { ...base.tutorial, ...(isObj(v.tutorial) ? v.tutorial : {}) },
+      benchmark: { ...base.benchmark, ...(isObj(v.benchmark) ? v.benchmark : {}) },
+      missions: isObj(v.missions) && Array.isArray(v.missions!.done) ? v.missions! : base.missions,
+      streak: isObj(v.streak) ? v.streak! : base.streak,
+    };
   } catch {
     return initialState(now);
   }
@@ -441,7 +452,7 @@ export function applyEvent(s0: GameState, ev: GameEvent, now: number): { state: 
       if (s.streak.last !== today) {
         const count = s.streak.last === dayBefore(today) ? s.streak.count + 1 : 1;
         s = { ...s, streak: { last: today, count } };
-        s = addXp(s, 10, count > 1 ? `${count}-day streak` : "Daily visit", notes);
+        s = addXp(s, XP.visit, count > 1 ? `${count}-day streak` : "Daily visit", notes);
       }
       break;
     }
@@ -470,8 +481,8 @@ export function applyEvent(s0: GameState, ev: GameEvent, now: number): { state: 
       const wasPerfect = prev ? prev.score === prev.total : false;
       const best = prev && prev.score > ev.score ? prev : { at: now, score: ev.score, total: ev.total };
       s = { ...s, lessonsDone: { ...s.lessonsDone, [ev.id]: best } };
-      if (firstTime) s = addXp(s, 40, "Lesson complete", notes);
-      if (nowPerfect && !wasPerfect) s = addXp(s, 20, "Perfect quiz", notes);
+      if (firstTime) s = addXp(s, XP.lesson, "Lesson complete", notes);
+      if (nowPerfect && !wasPerfect) s = addXp(s, XP.perfectQuiz, "Perfect quiz", notes);
       break;
     }
     case "order_placed": {
@@ -489,7 +500,7 @@ export function applyEvent(s0: GameState, ev: GameEvent, now: number): { state: 
       const earns = st.tradeXpCount < DAILY_TRADE_XP_CAP;
       if (earns) st.tradeXpCount++;
       s = { ...s, stats: st };
-      if (earns) s = addXp(s, 15, ev.fill.side === "buy" ? `Bought ${ev.fill.symbol}` : `Sold ${ev.fill.symbol}`, notes);
+      if (earns) s = addXp(s, XP.trade, ev.fill.side === "buy" ? `Bought ${ev.fill.symbol}` : `Sold ${ev.fill.symbol}`, notes);
       if (!s.tutorial.done && (s.tutorial.step === 1 || s.tutorial.step === 2)) s = { ...s, tutorial: { ...s.tutorial, step: 3 } };
       break;
     }

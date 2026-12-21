@@ -1,0 +1,55 @@
+/* Trade ticket inside the stock drawer. */
+.ticket { display: flex; flex-direction: column; gap: 16px; }
+
+.sides {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  padding: 4px; border-radius: 14px; background: var(--bg-2); border: 1px solid var(--line);
+}
+.side {
+  border: 0; border-radius: 10px; padding: 10px; cursor: pointer;
+  background: transparent; color: var(--muted); font-weight: 750; font-size: 1rem;
+}
+.side:hover { color: var(--text); }
+.buyOn { background: linear-gradient(135deg, #16a34a, #15803d); color: #fff; }
+.sellOn { background: linear-gradient(135deg, #ef4444, #b91c1c); color: #fff; }
+.buyOn:hover, .sellOn:hover { color: #fff; }
+
+.kinds { align-self: flex-start; flex-wrap: wrap; }
+.explain { margin: 0; color: var(--text); opacity: 0.9; }
+
+.qtyRow { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: stretch; }
+.qtyRow > button { font-size: 1.2rem; padding: 0; }
+.qtyInput { text-align: center; font-size: 1.1rem; font-weight: 700; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  border: 1px solid var(--line); background: var(--card-2); color: var(--text);
+  border-radius: 999px; padding: 5px 12px; font-size: 0.85rem; font-weight: 650; cursor: pointer;
+}
+.chip:hover:not(:disabled) { border-color: var(--accent-2); }
+.chip[aria-pressed="true"] { border-color: var(--accent); background: rgba(139, 92, 246, 0.2); }
+.chip:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.linkBtn {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  color: var(--accent-2); font-size: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+}
+
+.check { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text); font-weight: 600; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+.summary {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 12px 14px; border-radius: var(--radius-sm);
+  background: var(--bg-2); border: 1px solid var(--line);
+}
+.line { display: flex; justify-content: space-between; gap: 12px; font-size: 0.9rem; }
+.total { padding-top: 6px; border-top: 1px dashed var(--line); font-weight: 750; font-size: 1rem; }
+
+.problem { margin: 0; color: var(--gold); }
+.error { margin: 0; color: var(--down); font-weight: 600; }
+
+.submit { padding: 13px 16px; font-size: 1.05rem; color: #fff; }
+
+.done { animation: doneIn 0.25s ease; }
+@keyframes doneIn { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }

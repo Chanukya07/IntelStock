@@ -1,0 +1,79 @@
+.srOnly {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+.sectionHeading { font-size: 1.15rem; margin: 0; }
+.subHeading { font-size: 0.95rem; margin: 18px 0 8px; color: var(--muted); font-weight: 650; }
+
+.levelLine { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.levelNum { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; }
+.xpBox { text-align: right; }
+
+/* Level ladder */
+.ladder { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rung {
+  display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line); background: var(--bg-2);
+}
+.rungNum {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 750; font-size: 0.85rem; background: var(--card-2); color: var(--muted);
+}
+.rungTitle { font-weight: 600; min-width: 0; }
+.rungXp { color: var(--muted); font-size: 0.85rem; }
+
+.done .rungNum { background: var(--up-bg); color: var(--up); }
+.done .rungTitle { color: var(--muted); }
+.current {
+  border-color: rgba(139, 92, 246, 0.7);
+  background: linear-gradient(90deg, rgba(139, 92, 246, 0.22), rgba(34, 211, 238, 0.08));
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+}
+.current .rungNum { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; }
+.current .rungXp { color: var(--text); }
+.ahead { opacity: 0.75; }
+
+/* Badge grid */
+.grid {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px;
+}
+.badge {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px;
+  border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--bg-2);
+}
+.icon {
+  flex: 0 0 auto; width: 46px; height: 46px; border-radius: 12px;
+  display: grid; place-items: center; font-size: 1.5rem; background: var(--card-2);
+}
+.badgeBody { min-width: 0; flex: 1; }
+.badgeName { font-weight: 700; }
+.badgeMeta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.reward { color: var(--gold); font-weight: 650; }
+
+.earned {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.12), rgba(139, 92, 246, 0.1));
+}
+.earned .icon { background: rgba(251, 191, 36, 0.18); }
+.locked .icon { filter: grayscale(1); opacity: 0.7; }
+.locked .badgeName { color: var(--muted); }
+.locked .reward { color: var(--muted); }
+
+/* How to earn XP */
+.ways { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.way {
+  display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center;
+  padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-2); border: 1px solid var(--line);
+}
+.wayIcon { font-size: 1.25rem; text-align: center; }
+.wayBody { min-width: 0; }
+.wayWhat { font-weight: 650; }
+.wayXp { font-weight: 750; color: var(--gold); white-space: nowrap; }
+
+@media (max-width: 480px) {
+  .xpBox { text-align: left; }
+  .grid { grid-template-columns: 1fr; }
+}
