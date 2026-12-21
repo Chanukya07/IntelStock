@@ -1,0 +1,91 @@
+/* Portfolio tab styles. Global classes (.card, .table, .pill ...) come from app/globals.css. */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.statHead { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.statHead :global(.card-title) { margin-bottom: 0; }
+.statValue { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+
+.q {
+  width: 22px; height: 22px; min-width: 22px;
+  border-radius: 50%; border: 1px solid var(--line);
+  background: var(--bg-2); color: var(--muted);
+  font-size: 0.72rem; font-weight: 700; line-height: 1;
+  cursor: pointer; display: inline-grid; place-items: center; padding: 0;
+  margin-left: 2px; vertical-align: middle;
+}
+.q:hover, .q[aria-expanded="true"] { color: var(--text); border-color: var(--accent-2); }
+.explain {
+  flex-basis: 100%; width: 100%;
+  margin: 4px 0 2px; padding: 8px 10px; border-radius: 8px;
+  background: rgba(34, 211, 238, 0.07); border-left: 3px solid var(--accent-2);
+  color: var(--text); font-weight: 400; text-transform: none; letter-spacing: normal;
+}
+
+/* Holdings table */
+.holdings { margin-top: 10px; }
+.clickRow { cursor: pointer; transition: background 0.12s ease; }
+.clickRow:hover { background: rgba(139, 92, 246, 0.08); }
+.stockBtn {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  background: none; border: 0; padding: 0; text-align: left; cursor: pointer; color: inherit;
+}
+.stockName { font-weight: 650; }
+.block { display: block; }
+.totals th, .totals td { font-weight: 700; border-bottom: 0; border-top: 1px solid var(--line); }
+
+@media (max-width: 640px) {
+  .holdings thead { display: none; }
+  .holdings, .holdings tbody, .holdings tfoot, .holdings tr, .holdings td, .holdings th { display: block; width: 100%; }
+  .holdings tr {
+    border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px; margin-bottom: 10px; background: var(--bg-2);
+  }
+  .holdings td, .holdings th {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    padding: 4px 0; border: 0; text-align: right;
+  }
+  .holdings td::before {
+    content: attr(data-label);
+    color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; text-align: left;
+  }
+  .holdings td[data-label="Stock"] { padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .holdings td[data-label="Stock"]::before, .holdings td[data-label=""]::before { content: none; }
+  .holdings th { justify-content: flex-start; text-align: left; }
+  .totals th, .totals td { border-top: 0; }
+  .hideStacked { display: none !important; }
+  .block { display: inline; margin-left: 6px; }
+}
+
+/* Sector bar */
+.bar {
+  display: flex; height: 16px; border-radius: 999px; overflow: hidden;
+  background: var(--bg-2); border: 1px solid var(--line); margin: 12px 0;
+}
+.bar span { display: block; height: 100%; min-width: 2px; }
+.bar span + span { border-left: 2px solid var(--bg); }
+.legend {
+  list-style: none; margin: 0 0 12px; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 14px;
+  font-size: 0.88rem;
+}
+.legend li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
+
+/* Lists for waiting orders and trade history */
+.list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; }
+.item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 0; border-bottom: 1px solid rgba(42, 53, 102, 0.5);
+}
+.item:last-child { border-bottom: 0; }
+.itemMain { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.realized { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; white-space: nowrap; }
+
+/* Empty state */
+.empty { text-align: center; padding: 32px 18px; }
+.emptyIcon { font-size: 2.6rem; margin-bottom: 6px; }
