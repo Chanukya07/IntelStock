@@ -1,6 +1,7 @@
 "use client";
 // Stock detail drawer: price, chart, key stats, your position, waiting orders
 // and the trade ticket. Opens when a stock is selected anywhere in the app.
+import TickNumber from "./TickNumber";
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useGame } from "@/components/GameProvider";
 import PriceChart from "@/components/PriceChart";
@@ -113,7 +114,7 @@ function PanelBody({ symbol, drawerRef, onClose }: {
         <div className={styles.priceBlock}>
           {quote ? (
             <>
-              <div className="big-number num">{rupees(quote.price)}</div>
+              <div><TickNumber className="big-number num" value={quote.price} text={rupees(quote.price)} /></div>
               <div className={`num ${tone} ${styles.change}`}>
                 {signedRupees(quote.change)} ({pct(quote.changePct)}) <span className="muted small">today</span>
               </div>

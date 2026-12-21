@@ -5,17 +5,11 @@
   outline: none;
 }
 .drawer:focus, .drawer:focus-visible { outline: none; }
-.head {
-  position: sticky; top: 0; z-index: 2;
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-  padding: 16px 0 12px; margin-bottom: 4px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
-}
+.head { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 0 14px; margin-bottom: 6px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .headText { min-width: 0; }
-.title { font-size: 1.3rem; margin: 0 0 4px; overflow-wrap: anywhere; }
+.title { font-size: 1.4rem; font-weight: 400; margin: 0 0 4px; overflow-wrap: anywhere; }
 .symbol { font-family: var(--mono); color: var(--accent-2); font-weight: 700; }
-.close { font-size: 1.1rem; width: 40px; height: 40px; padding: 0; flex-shrink: 0; }
+.close { font-size: 1.1rem; width: 42px; height: 42px; padding: 0; flex-shrink: 0; border-radius: 50%; }
 .blurb { margin: 0; }
 
 .priceBlock { display: flex; flex-direction: column; gap: 2px; }
@@ -32,20 +26,9 @@
 .statExtra { margin-top: 8px !important; }
 .help { color: var(--muted); margin-top: 4px !important; line-height: 1.4; }
 
-.rangeBar {
-  position: relative; height: 6px; border-radius: 999px;
-  background: linear-gradient(90deg, var(--down-bg), var(--up-bg));
-  border: 1px solid var(--line);
-}
-.rangeFill {
-  position: absolute; left: 0; top: 0; bottom: 0;
-  border-radius: 999px; background: linear-gradient(90deg, rgba(248, 113, 113, 0.5), rgba(34, 197, 94, 0.6));
-}
-.rangeMarker {
-  position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%;
-  transform: translate(-50%, -50%);
-  background: var(--text); border: 2px solid var(--bg); box-shadow: 0 0 0 2px var(--accent-2);
-}
+.rangeBar { position: relative; height: 8px; border-radius: 999px; background: var(--bg-2); box-shadow: var(--inset-sm); }
+.rangeFill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--down) 55%, transparent), color-mix(in srgb, var(--up) 60%, transparent)); }
+.rangeMarker { position: absolute; top: 50%; width: 16px; height: 16px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--surface); box-shadow: var(--raise-xs), inset 0 0 0 4px var(--surface), inset 0 0 0 8px var(--accent-2); }
 
 .linkBtn {
   background: none; border: 0; padding: 2px 4px; cursor: pointer;
@@ -55,40 +38,22 @@
 
 /* Waiting orders */
 .pendingList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.pendingItem {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 10px 12px; border-radius: var(--radius-sm);
-  background: var(--bg-2); border: 1px solid var(--line);
-}
+.pendingItem { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 13px; border-radius: var(--radius-sm); background: var(--bg-2); border: 1px solid transparent; box-shadow: var(--inset-sm); }
 
 /* Price chart */
 .chartCard { display: flex; flex-direction: column; gap: 10px; }
 .chartTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .chartTop :global(.segmented) button { padding: 6px 10px; min-width: 40px; }
-.chartWrap {
-  position: relative; width: 100%;
-  border-radius: var(--radius-sm); background: var(--bg-2); border: 1px solid var(--line);
-  overflow: hidden;
-}
+.chartWrap { position: relative; width: 100%; border-radius: var(--radius-sm); background: var(--bg-2); box-shadow: var(--inset); overflow: hidden; }
 .chartWrap:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 .chartSvg { display: block; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 .chartState {
   height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   color: var(--muted); font-size: 0.9rem; text-align: center; padding: 12px;
 }
-.spinner {
-  width: 22px; height: 22px; border-radius: 50%;
-  border: 3px solid var(--line); border-top-color: var(--accent-2);
-  animation: spin 0.8s linear infinite;
-}
+.spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.tooltip {
-  position: absolute; top: 8px; width: 140px; pointer-events: none;
-  display: flex; flex-direction: column; gap: 1px;
-  padding: 6px 10px; border-radius: 10px;
-  background: var(--card-2); border: 1px solid var(--line); box-shadow: var(--shadow);
-  font-size: 0.85rem;
-}
+.tooltip { position: absolute; top: 8px; width: 140px; pointer-events: none; display: flex; flex-direction: column; gap: 1px; padding: 7px 11px; border-radius: 12px; background: var(--surface); border: 1px solid var(--edge); box-shadow: var(--raise-sm); font-size: 0.85rem; }
 .srOnly {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;

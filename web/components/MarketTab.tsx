@@ -1,5 +1,6 @@
 "use client";
 // Market tab: Nifty 50 summary, market status, and the list of stocks to explore.
+import TickNumber from "./TickNumber";
 import { useId, useMemo, useState } from "react";
 import { useGame } from "@/components/GameProvider";
 import Sparkline from "@/components/Sparkline";
@@ -90,7 +91,7 @@ export default function MarketTab() {
             <div className="card-title" id="nifty-title">Nifty 50 index</div>
             {index ? (
               <div className="row">
-                <span className="big-number">{points(index.price)}</span>
+                <TickNumber className="big-number" value={index.price} text={points(index.price)} />
                 <span className={`pill ${index.change > 0 ? "chip-up" : index.change < 0 ? "chip-down" : ""} ${styles.chip}`}>
                   <span aria-hidden="true">{arrow(index.change)}</span>{" "}
                   {index.change > 0 ? "+" : index.change < 0 ? "−" : ""}{points(Math.abs(index.change))} ({pct(index.changePct)})
@@ -274,7 +275,7 @@ export default function MarketTab() {
                       <Sparkline values={q?.spark ?? []} width={84} height={30} tone={tone} />
                     </span>
                     <span className={styles.priceCol}>
-                      <span className={`num ${styles.price}`}>{q ? rupees(q.price) : "—"}</span>
+                      <TickNumber className={`num ${styles.price}`} value={q?.price} text={q ? rupees(q.price) : "—"} />
                       {q ? (
                         <span className={`${styles.change} ${tone === "up" ? "chip-up" : tone === "down" ? "chip-down" : styles.changeFlat}`}>
                           <span aria-hidden="true">{arrow(q.change)} </span>

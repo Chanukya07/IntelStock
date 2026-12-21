@@ -1,6 +1,7 @@
 "use client";
 // Home: the game dashboard. Portfolio, you vs Nifty, level, missions,
 // top movers, recent badges and quick actions.
+import { useCountUp } from "./motion";
 import { useGame } from "@/components/GameProvider";
 import TutorialCard from "@/components/TutorialCard";
 import {
@@ -18,6 +19,7 @@ export default function HomeTab() {
   const { state, quotes, index, market, priceError, setTab, selectStock, reset, tutorialHidden } = useGame();
 
   const summary = portfolioSummary(state, quotes);
+  const shownTotal = useCountUp(summary.total);
   const gain = summary.total - START_CASH;
   const cash = availableCash(state, quotes);
   const lvl = levelFor(state.xp);
@@ -55,7 +57,7 @@ export default function HomeTab() {
   return (
     <div className="stack">
       <section className={styles.hero}>
-        <h2 className={styles.heroTitle}>Learn the stock market by playing 🎮</h2>
+        <h2 className={styles.heroTitle}>Learn the stock market by playing</h2>
         <p className="muted">
           You have <strong className={styles.gold}>₹10 lakh</strong> of practice money to trade real NSE stocks at real market prices (may be delayed by a few minutes).
           No real money, no real risk. Just learning.
@@ -68,7 +70,7 @@ export default function HomeTab() {
         {/* Portfolio value */}
         <section className="card" aria-labelledby="h-value">
           <h2 id="h-value" className="card-title">Portfolio value</h2>
-          <div className="big-number">{compactRupees(summary.total)}</div>
+          <div className="big-number">{compactRupees(shownTotal)}</div>
           <div className={`row ${styles.tight}`}>
             <span className={`${styles.delta} ${gain > 0 ? styles.deltaUp : gain < 0 ? styles.deltaDown : ""}`}>
               {gain > 0 ? "▲" : gain < 0 ? "▼" : "•"} {signedRupees(gain, 0)} ({pct(summary.returnPct)})

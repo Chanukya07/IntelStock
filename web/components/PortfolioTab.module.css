@@ -8,33 +8,21 @@
 .stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .statHead { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .statHead :global(.card-title) { margin-bottom: 0; }
-.statValue { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.statValue { font-family: var(--display); font-size: 1.5rem; font-weight: 400; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 
-.q {
-  width: 22px; height: 22px; min-width: 22px;
-  border-radius: 50%; border: 1px solid var(--line);
-  background: var(--bg-2); color: var(--muted);
-  font-size: 0.72rem; font-weight: 700; line-height: 1;
-  cursor: pointer; display: inline-grid; place-items: center; padding: 0;
-  margin-left: 2px; vertical-align: middle;
-}
-.q:hover, .q[aria-expanded="true"] { color: var(--text); border-color: var(--accent-2); }
-.explain {
-  flex-basis: 100%; width: 100%;
-  margin: 4px 0 2px; padding: 8px 10px; border-radius: 8px;
-  background: rgba(34, 211, 238, 0.07); border-left: 3px solid var(--accent-2);
-  color: var(--text); font-weight: 400; text-transform: none; letter-spacing: normal;
-}
+.q { width: 22px; height: 22px; min-width: 22px; border-radius: 50%; border: 0; background: var(--surface); box-shadow: var(--raise-xs); color: var(--muted); font-size: 0.72rem; font-weight: 700; line-height: 1; cursor: pointer; display: inline-grid; place-items: center; padding: 0; margin-left: 2px; vertical-align: middle; }
+.q:hover, .q[aria-expanded="true"] { color: var(--accent-2); box-shadow: var(--inset-sm); }
+.explain { flex-basis: 100%; width: 100%; margin: 6px 0 2px; padding: 9px 12px; border-radius: 10px; background: var(--bg-2); box-shadow: var(--inset-sm); color: var(--text); font-weight: 400; letter-spacing: normal; }
 
 /* Holdings table */
 .holdings { margin-top: 10px; }
 .clickRow { cursor: pointer; transition: background 0.12s ease; }
-.clickRow:hover { background: rgba(139, 92, 246, 0.08); }
+.clickRow:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .stockBtn {
   display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
   background: none; border: 0; padding: 0; text-align: left; cursor: pointer; color: inherit;
 }
-.stockName { font-weight: 650; }
+.stockName { font-weight: 600; }
 .block { display: block; }
 .totals th, .totals td { font-weight: 700; border-bottom: 0; border-top: 1px solid var(--line); }
 
@@ -51,7 +39,7 @@
   }
   .holdings td::before {
     content: attr(data-label);
-    color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; text-align: left;
+    color: var(--muted); font-size: 0.75rem; text-align: left;
   }
   .holdings td[data-label="Stock"] { padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
   .holdings td[data-label="Stock"]::before, .holdings td[data-label=""]::before { content: none; }
@@ -62,12 +50,9 @@
 }
 
 /* Sector bar */
-.bar {
-  display: flex; height: 16px; border-radius: 999px; overflow: hidden;
-  background: var(--bg-2); border: 1px solid var(--line); margin: 12px 0;
-}
-.bar span { display: block; height: 100%; min-width: 2px; }
-.bar span + span { border-left: 2px solid var(--bg); }
+.bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--bg-2); box-shadow: var(--inset-sm); margin: 14px 0; padding: 2px; gap: 2px; }
+.bar span { display: block; height: 100%; min-width: 2px; border-radius: 999px; }
+.bar span + span { border-left: 0; }
 .legend {
   list-style: none; margin: 0 0 12px; padding: 0;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 14px;
@@ -78,13 +63,10 @@
 
 /* Lists for waiting orders and trade history */
 .list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; }
-.item {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 10px 0; border-bottom: 1px solid rgba(42, 53, 102, 0.5);
-}
+.item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .item:last-child { border-bottom: 0; }
 .itemMain { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.realized { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; white-space: nowrap; }
+.realized { display: flex; flex-direction: column; align-items: flex-end; font-weight: 600; white-space: nowrap; }
 
 /* Empty state */
 .empty { text-align: center; padding: 32px 18px; }

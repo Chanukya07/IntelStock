@@ -1,14 +1,5 @@
 /* Compact one-line tutorial banner (top of the Market tab). */
-.compact {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 8px 8px 12px;
-  border: 1px solid rgba(251, 191, 36, 0.45);
-  border-radius: 12px;
-  background: var(--card);
-  min-width: 0;
-}
+.compact { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border: 1px solid var(--edge); border-radius: 14px; background: var(--surface); box-shadow: var(--raise-xs); min-width: 0; }
 .compactText {
   margin: 0;
   flex: 1;
