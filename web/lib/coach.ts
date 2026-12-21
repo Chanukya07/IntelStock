@@ -215,7 +215,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Is this real money?",
-    a: "No. IntelStock is a paper trading game. You get ₹10 lakh of practice money, and no real shares are bought or sold. Prices are real, so you learn how the market moves without risking anything.",
+    a: "No. IntelStock is a paper trading game. You get practice money (₹10 lakh, or a budget you pick on Home), and no real shares are bought or sold. Prices are real, so you learn how the market moves without risking anything.",
   },
   {
     q: 'What does "delayed price" mean?',

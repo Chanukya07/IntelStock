@@ -1,11 +1,13 @@
 "use client";
 // Home: the game dashboard. Portfolio, you vs Nifty, level, missions,
 // top movers, recent badges and quick actions.
+import { useState } from "react";
 import { useCountUp } from "./motion";
+import BudgetPicker, { budgetLabel } from "@/components/BudgetPicker";
 import { useGame } from "@/components/GameProvider";
 import TutorialCard from "@/components/TutorialCard";
 import {
-  BADGES, START_CASH, availableCash, levelFor, missionsFor, portfolioSummary,
+  BADGES, availableCash, levelFor, missionsFor, portfolioSummary,
 } from "@/lib/game";
 import { STOCK_BY_SYMBOL } from "@/lib/stocks";
 import { compactRupees, count, pct, rupees, signedRupees, toneOf } from "@/lib/format";
@@ -16,11 +18,11 @@ import styles from "./HomeTab.module.css";
 const BADGE_BY_ID = Object.fromEntries(BADGES.map((b) => [b.id, b]));
 
 export default function HomeTab() {
-  const { state, quotes, index, market, priceError, setTab, selectStock, reset, tutorialHidden } = useGame();
+  const { state, quotes, index, market, priceError, setTab, selectStock, tutorialHidden } = useGame();
 
   const summary = portfolioSummary(state, quotes);
   const shownTotal = useCountUp(summary.total);
-  const gain = summary.total - START_CASH;
+  const gain = summary.total - state.startCash;
   const cash = availableCash(state, quotes);
   const lvl = levelFor(state.xp);
 
@@ -50,8 +52,10 @@ export default function HomeTab() {
     .slice(0, 3)
     .map(([id]) => BADGE_BY_ID[id]);
 
-  const startOver = () => {
-    if (window.confirm("Start over? This clears your trades, XP, badges and lessons and gives you a fresh ₹10 lakh.")) reset();
+  const [picking, setPicking] = useState(false);
+  const openPicker = () => {
+    setPicking(true);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -59,10 +63,17 @@ export default function HomeTab() {
       <section className={styles.hero}>
         <h2 className={styles.heroTitle}>Learn the stock market by playing</h2>
         <p className="muted">
-          You have <strong className={styles.gold}>₹10 lakh</strong> of practice money to trade real NSE stocks at real market prices (may be delayed by a few minutes).
+          You started with <strong className={styles.gold}>{budgetLabel(state.startCash)}</strong> of practice money to trade real NSE stocks at real market prices (may be delayed by a few minutes).
           No real money, no real risk. Just learning.
+          {!picking && (
+            <button type="button" className={`btn btn-ghost btn-sm ${styles.changeBudget}`} onClick={openPicker}>
+              Change budget
+            </button>
+          )}
         </p>
       </section>
+
+      {picking && <BudgetPicker onDone={() => setPicking(false)} />}
 
       {!tutorialHidden && <TutorialCard />}
 
@@ -234,7 +245,7 @@ export default function HomeTab() {
       </section>
 
       <div className={styles.footer}>
-        <button className="btn btn-ghost btn-sm" onClick={startOver}>↺ Start over</button>
+        <button className="btn btn-ghost btn-sm" onClick={openPicker}>↺ Start over</button>
       </div>
     </div>
   );

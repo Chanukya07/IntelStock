@@ -3,7 +3,7 @@
 // Every tab reads and changes the game only through useGame().
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  applyEvent, applyMarket, cancelOrder, initialState, loadState, placeOrder, processPending,
+  applyEvent, applyMarket, cancelOrder, initialState, loadState, placeOrder, processPending, withBudget,
   type GameEvent, type GameState, type Note, type OrderRequest, type OrderResult,
 } from "@/lib/game";
 import type { MarketStatus, Quote, QuotesResponse } from "@/lib/types";
@@ -42,7 +42,9 @@ interface GameCtx {
   dispatch: (ev: GameEvent) => void;
   order: (req: OrderRequest, practiceFill: boolean) => OrderResult;
   cancel: (id: string) => void;
-  reset: () => void;
+  reset: (budget?: number) => void;
+  /** Use a new starting budget: kept progress if no orders yet, otherwise a fresh game. */
+  startWithBudget: (budget: number) => void;
   toasts: Toast[];
   dismissToast: (id: number) => void;
   pushToast: (n: Note) => void;
@@ -295,8 +297,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const cancel = useCallback((id: string) => commit(cancelOrder(stateRef.current, id)), [commit]);
 
-  const reset = useCallback(() => {
-    const fresh = initialState(Date.now());
+  const reset = useCallback((budget?: number) => {
+    const fresh = initialState(Date.now(), budget ?? stateRef.current.startCash);
     const r = applyEvent(fresh, { type: "visit" }, Date.now());
     const m = applyMarket(r.state, quotesRef.current, indexRef.current, Date.now());
     commit(m.state);
@@ -306,6 +308,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setLessonToOpen(null);
     setTabRaw("home");
   }, [commit]);
+
+  const startWithBudget = useCallback((budget: number) => {
+    const kept = withBudget(stateRef.current, budget);
+    if (kept) commit(kept);
+    else reset(budget);
+  }, [commit, reset]);
 
   const setTab = useCallback((t: Tab) => {
     setTabRaw(t);
@@ -331,11 +339,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<GameCtx>(() => ({
     ready, state, quotes, index, market, pricesAt, priceError, loadingPrices, pricesStale, refreshPrices,
-    tab, setTab, selected, selectStock, dispatch, order, cancel, reset,
+    tab, setTab, selected, selectStock, dispatch, order, cancel, reset, startWithBudget,
     toasts, dismissToast, pushToast, lastFill,
     tutorialHidden, showTutorial, hideTutorial, lessonToOpen, openLesson, clearLessonToOpen,
   }), [ready, state, quotes, index, market, pricesAt, priceError, loadingPrices, pricesStale, refreshPrices,
-    tab, setTab, selected, selectStock, dispatch, order, cancel, reset, toasts, dismissToast, pushToast, lastFill,
+    tab, setTab, selected, selectStock, dispatch, order, cancel, reset, startWithBudget, toasts, dismissToast, pushToast, lastFill,
     tutorialHidden, showTutorial, hideTutorial, lessonToOpen, openLesson, clearLessonToOpen]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

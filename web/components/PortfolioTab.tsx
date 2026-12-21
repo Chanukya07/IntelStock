@@ -2,7 +2,7 @@
 // Portfolio tab: what you own, how it's doing, waiting orders and past trades.
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { useGame } from "@/components/GameProvider";
-import { START_CASH, availableCash, portfolioSummary, reservedCash, round2, type PendingOrder } from "@/lib/game";
+import { availableCash, portfolioSummary, reservedCash, round2, type PendingOrder } from "@/lib/game";
 import { STOCK_BY_SYMBOL } from "@/lib/stocks";
 import { count, istDateTime, pct, rupees, signedRupees, toneOf } from "@/lib/format";
 import RiskPanel from "@/components/RiskPanel";
@@ -15,6 +15,8 @@ const SECTOR_COLORS: Record<string, string> = {
   IT: "#6f7fc8", Banking: "#4f9aa8", Finance: "#7aa6c9", Energy: "#c98a5b", FMCG: "#c7b35e",
   Auto: "#b980a6", Pharma: "#5fae8c", Metals: "#9a9fa8", Telecom: "#9a86c7", Infra: "#cf9a6e",
   Consumer: "#c97a78", Cement: "#8ea3b5", Power: "#7fb67a",
+  Insurance: "#6aa0b8", Healthcare: "#82b59c", Realty: "#b59a7a", Internet: "#8f8fd0",
+  Retail: "#d19a8c", "Capital Goods": "#a3946f", Chemicals: "#a07fb0",
 };
 const CASH_COLOR = "#b8c2ce";
 
@@ -158,7 +160,7 @@ export default function PortfolioTab() {
         <StatCard
           title="Total value"
           value={rupees(summary.total, 0)}
-          sub={<span className={toneOf(summary.returnPct)}>{pct(summary.returnPct)} since you started with {rupees(START_CASH, 0)}</span>}
+          sub={<span className={toneOf(summary.returnPct)}>{pct(summary.returnPct)} since you started with {rupees(state.startCash, 0)}</span>}
           help="Your cash plus what your shares are worth at today's prices. This is your score."
         />
         <StatCard

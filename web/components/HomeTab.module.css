@@ -76,3 +76,4 @@
 @keyframes rise { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes pop { from { transform: scale(0.6); } to { transform: scale(1); } }
 .quickBtn:active { box-shadow: var(--inset); transform: scale(0.99); }
+.changeBudget { margin-left: 8px; vertical-align: baseline; padding: 4px 10px; color: var(--accent); }
