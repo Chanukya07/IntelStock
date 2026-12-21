@@ -4,6 +4,10 @@ AI-powered stock intelligence platform for Indian markets (NSE/BSE) with live qu
 sentiment analysis, RAG-enhanced research, price alerts, portfolio analytics, and
 conversational AI.
 
+> **New: IntelStock Play.** A paper-trading game for students and beginners, with live NSE
+> prices, lessons, badges and a portfolio risk check (VaR, volatility, drawdown, beta,
+> stress test). Play it at https://intelstock.vercel.app. Code and setup are in [`web/`](web/README.md).
+
 ## What's Included
 
 - OpenRouter LLM integration with streaming chat responses
