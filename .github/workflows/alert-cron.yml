@@ -18,11 +18,13 @@ name: Alert Cron
 #     GitHub delays or drops scheduled runs. Do not treat this as real-time.
 #   - Scheduled workflows are auto-disabled after 60 days of repo inactivity.
 
+# Manual runs only for now. These jobs call the older Python backend
+# (backend/api/cron_routes.py), which the live Vercel app does not use, so
+# running them on a timer would only fail. To schedule them again, add back:
+#   schedule:
+#     - cron: "*/10 * * * *"
+# and set the INTELSTOCK_URL and CRON_SECRET secrets first.
 on:
-  schedule:
-    # Every 10 minutes. Cheap because the free-tier host is likely asleep
-    # anyway, and alert checks are idempotent.
-    - cron: "*/10 * * * *"
   workflow_dispatch: {}
 
 # If a previous run is still going (cold start can take ~1 min), don't pile up.
@@ -35,7 +37,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Skip when secrets are not set
+        id: guard
+        run: |
+          if [ -z "${INTELSTOCK_URL}" ] || [ -z "${CRON_SECRET}" ]; then
+            echo "::notice::INTELSTOCK_URL or CRON_SECRET is not set; skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          INTELSTOCK_URL: ${{ secrets.INTELSTOCK_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+
       - name: Wake the service
+        if: steps.guard.outputs.skip != 'true'
         # Free-tier cold starts take up to ~60s, so allow a generous timeout
         # and retry. Failure here is non-fatal; the next step reports properly.
         run: |
@@ -48,11 +62,8 @@ jobs:
           INTELSTOCK_URL: ${{ secrets.INTELSTOCK_URL }}
 
       - name: Check price alerts
+        if: steps.guard.outputs.skip != 'true'
         run: |
-          if [ -z "${CRON_SECRET}" ]; then
-            echo "::error::CRON_SECRET repository secret is not set"
-            exit 1
-          fi
           curl -sS --fail --show-error \
                --retry 3 --retry-all-errors --retry-delay 10 \
                --max-time 180 \
@@ -64,9 +75,9 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
 
   refresh-rag:
-    # The news corpus changes far more slowly than prices, so re-indexing
-    # every 10 minutes would be pure waste. Hourly is plenty.
-    if: ${{ github.event_name == 'workflow_dispatch' || fromJSON(format('{0}', github.run_number)) % 6 == 0 }}
+    # The news corpus changes slowly, so this only runs when started by hand.
+    # (GitHub expressions have no % operator, so the old "every 6th run"
+    # condition made this whole file invalid and every push showed a failure.)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
