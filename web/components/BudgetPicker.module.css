@@ -1,0 +1,29 @@
+.picker { display: flex; flex-direction: column; gap: 10px; }
+.picker p { margin: 0; }
+.title { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.25rem; }
+
+.presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 6px; }
+.preset {
+  font: inherit; font-weight: 500; color: var(--text); cursor: pointer;
+  padding: 12px 8px; border-radius: var(--radius-sm);
+  background: var(--surface); border: 1px solid var(--edge); box-shadow: var(--raise-xs);
+  transition: box-shadow 0.2s var(--ease), color 0.2s var(--ease), background 0.2s var(--ease);
+}
+.preset:hover { color: var(--accent); }
+.preset:active, .preset[aria-pressed="true"] {
+  background: var(--bg-2); color: var(--accent); box-shadow: var(--inset-sm); border-color: transparent;
+}
+.preset:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+.inputRow { position: relative; display: flex; align-items: center; }
+.rupee { position: absolute; left: 14px; color: var(--muted); pointer-events: none; }
+.input { width: 100%; padding-left: 30px; font-variant-numeric: tabular-nums; }
+
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+
+.change { margin-left: 6px; }
+
+@media (max-width: 520px) {
+  .presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .actions .btn { flex: 1 1 auto; }
+}

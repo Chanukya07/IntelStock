@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "no-store" };
 const CACHEABLE = {
   "Cache-Control": "public, max-age=0, must-revalidate",
-  "CDN-Cache-Control": "max-age=15, stale-while-revalidate=30",
+  "CDN-Cache-Control": "max-age=30, stale-while-revalidate=30",
 };
 
 export async function GET(req: Request) {

@@ -27,7 +27,7 @@ export default function ErrorPage({ error, reset }: { error: unknown; reset: () 
           IntelStock hit a problem and couldn&apos;t show this page. Your saved game is usually fine, so try again first.
         </p>
         <p className="small muted" style={{ margin: 0 }}>
-          If it keeps happening, resetting your saved game starts you fresh with ₹10 lakh of practice money.
+          If it keeps happening, resetting your saved game starts you fresh with new practice money.
         </p>
         <div className="row">
           <button className="btn btn-primary" onClick={() => reset()}>Try again</button>

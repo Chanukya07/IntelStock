@@ -1,11 +1,4 @@
-.hero {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  background:
-    radial-gradient(500px 200px at 100% 0%, rgba(139, 92, 246, 0.22), transparent 70%),
-    linear-gradient(180deg, var(--card) 0%, var(--bg-2) 100%);
-}
+.hero { display: flex; flex-direction: column; gap: 12px; }
 .progressRow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: -6px; }
 
 .upNext, .tryIt {
@@ -15,7 +8,7 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-.upNext { border-left-color: var(--accent); background: rgba(139, 92, 246, 0.1); padding: 14px 16px; }
+.upNext { border: 1px solid transparent; border-left: 0; background: var(--bg-2); box-shadow: var(--inset-sm); border-radius: var(--radius-sm); padding: 16px 18px; }
 .upNextTitle { font-weight: 700; font-size: 1.05rem; margin-bottom: 2px; }
 
 .list {
@@ -26,33 +19,15 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 12px;
 }
-.lessonCard {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  text-align: left;
-  padding: 14px 16px;
-  cursor: pointer;
-  color: var(--text);
-  transition: transform 0.1s ease, border-color 0.15s ease;
-}
-.lessonCard:hover { border-color: #4b58a0; transform: translateY(-1px); }
-.isDone { border-color: rgba(34, 197, 94, 0.35); }
-.icon, .bigIcon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--card-2);
-  border: 1px solid var(--line);
-}
+.lessonCard { width: 100%; height: 100%; display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 16px 18px; cursor: pointer; color: var(--text); transition: box-shadow 0.22s var(--ease), transform 0.22s var(--ease); }
+.lessonCard:hover { box-shadow: 9px 9px 20px var(--lo), -9px -9px 20px var(--hi); }
+.isDone { border-left: 3px solid var(--up); }
+.icon, .bigIcon { flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--bg-2); box-shadow: var(--inset-sm); }
 .icon { width: 44px; height: 44px; font-size: 1.4rem; }
 .bigIcon { width: 56px; height: 56px; font-size: 1.8rem; }
 .cardBody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cardTop { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.cardTitle { font-weight: 700; }
+.cardTitle { font-weight: 600; }
 .doneLine { display: flex; align-items: center; gap: 6px; color: var(--up); }
 .tick {
   width: 18px; height: 18px; border-radius: 50%;
@@ -65,47 +40,21 @@
 .focusHeading:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 4px; border-radius: 4px; }
 
 .section h3 { display: flex; align-items: center; gap: 10px; }
-.stepNum {
-  flex: none;
-  width: 24px; height: 24px; border-radius: 50%;
-  display: grid; place-items: center;
-  font-size: 0.78rem; font-weight: 800;
-  background: rgba(139, 92, 246, 0.2); color: #c4b5fd;
-}
+.stepNum { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 0.78rem; font-weight: 700; color: var(--accent); background: var(--surface); box-shadow: var(--raise-xs); }
 
 .quizCta { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 .options { display: flex; flex-direction: column; gap: 10px; }
-.option {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  text-align: left;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--bg-2);
-  color: var(--text);
-  cursor: pointer;
-  font-weight: 550;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-.option:hover:not(:disabled) { border-color: var(--accent-2); background: var(--card-2); }
+.option { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 13px 15px; border-radius: 15px; border: 1px solid var(--edge); background: var(--surface); color: var(--text); cursor: pointer; font-weight: 500; box-shadow: var(--raise-sm); transition: box-shadow 0.2s var(--ease), background 0.25s ease, transform 0.2s var(--ease); }
+.option:hover:not(:disabled) { box-shadow: var(--raise); }
 .option:disabled { cursor: default; }
-.optLetter {
-  flex: none;
-  width: 26px; height: 26px; border-radius: 8px;
-  display: grid; place-items: center;
-  font-size: 0.8rem; font-weight: 800;
-  background: var(--card-2); border: 1px solid var(--line); color: var(--muted);
-}
+.optLetter { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; background: var(--bg-2); box-shadow: var(--inset-sm); color: var(--muted); }
 .mark { margin-left: auto; font-weight: 800; }
-.right { border-color: var(--up); background: var(--up-bg); }
-.right .optLetter { border-color: var(--up); color: var(--up); }
+.right { background: var(--up-bg); box-shadow: var(--inset-sm); border-color: transparent; }
+.right .optLetter { color: var(--up); }
 .right .mark { color: var(--up); }
-.wrong { border-color: var(--down); background: var(--down-bg); }
-.wrong .optLetter { border-color: var(--down); color: var(--down); }
+.wrong { background: var(--down-bg); box-shadow: var(--inset-sm); border-color: transparent; }
+.wrong .optLetter { color: var(--down); }
 .wrong .mark { color: var(--down); }
 .dim { opacity: 0.6; }
 .fbRight { border-left-color: var(--up); background: var(--up-bg); }
@@ -127,3 +76,5 @@
   .upNext .btn, .tryIt .btn, .quizCta .btn { width: 100%; }
   .resultActions .btn { width: 100%; }
 }
+.lessonCard:active { box-shadow: var(--inset); transform: scale(0.99); }
+.option:active:not(:disabled) { box-shadow: var(--inset); transform: scale(0.995); }

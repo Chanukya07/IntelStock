@@ -2,7 +2,7 @@
 // Portfolio tab: what you own, how it's doing, waiting orders and past trades.
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { useGame } from "@/components/GameProvider";
-import { START_CASH, availableCash, portfolioSummary, reservedCash, round2, type PendingOrder } from "@/lib/game";
+import { availableCash, portfolioSummary, reservedCash, round2, type PendingOrder } from "@/lib/game";
 import { STOCK_BY_SYMBOL } from "@/lib/stocks";
 import { count, istDateTime, pct, rupees, signedRupees, toneOf } from "@/lib/format";
 import RiskPanel from "@/components/RiskPanel";
@@ -11,11 +11,14 @@ import styles from "./PortfolioTab.module.css";
 const HISTORY_PAGE = 20;
 
 const SECTOR_COLORS: Record<string, string> = {
-  IT: "#8b5cf6", Banking: "#22d3ee", Finance: "#38bdf8", Energy: "#f97316", FMCG: "#facc15",
-  Auto: "#f472b6", Pharma: "#34d399", Metals: "#a3a3a3", Telecom: "#c084fc", Infra: "#fb923c",
-  Consumer: "#f87171", Cement: "#94a3b8", Power: "#4ade80",
+  // Calm, mid-tone colours that read on both the light and dark stone.
+  IT: "#6f7fc8", Banking: "#4f9aa8", Finance: "#7aa6c9", Energy: "#c98a5b", FMCG: "#c7b35e",
+  Auto: "#b980a6", Pharma: "#5fae8c", Metals: "#9a9fa8", Telecom: "#9a86c7", Infra: "#cf9a6e",
+  Consumer: "#c97a78", Cement: "#8ea3b5", Power: "#7fb67a",
+  Insurance: "#6aa0b8", Healthcare: "#82b59c", Realty: "#b59a7a", Internet: "#8f8fd0",
+  Retail: "#d19a8c", "Capital Goods": "#a3946f", Chemicals: "#a07fb0",
 };
-const CASH_COLOR = "#3b4680";
+const CASH_COLOR = "#b8c2ce";
 
 const KIND_LABEL = { market: "Market", limit: "Limit", stop: "Stop-loss" } as const;
 
@@ -91,7 +94,7 @@ export default function PortfolioTab() {
     const total = summary.total > 0 ? summary.total : 1;
     const parts = Object.entries(by)
       .sort((a, b) => b[1] - a[1])
-      .map(([name, value]) => ({ name, value, share: (value / total) * 100, color: SECTOR_COLORS[name] ?? "#64748b" }));
+      .map(([name, value]) => ({ name, value, share: (value / total) * 100, color: SECTOR_COLORS[name] ?? "#9aa6b5" }));
     if (state.cash > 0) parts.push({ name: "Cash", value: state.cash, share: (state.cash / total) * 100, color: CASH_COLOR });
     return parts;
   }, [rows, state.cash, summary.total]);
@@ -157,7 +160,7 @@ export default function PortfolioTab() {
         <StatCard
           title="Total value"
           value={rupees(summary.total, 0)}
-          sub={<span className={toneOf(summary.returnPct)}>{pct(summary.returnPct)} since you started with {rupees(START_CASH, 0)}</span>}
+          sub={<span className={toneOf(summary.returnPct)}>{pct(summary.returnPct)} since you started with {rupees(state.startCash, 0)}</span>}
           help="Your cash plus what your shares are worth at today's prices. This is your score."
         />
         <StatCard

@@ -5,13 +5,13 @@ import { getProvider } from "./index";
 import { SharedCache } from "./cache";
 
 // Small in-memory cache so many visitors share one fetch per symbol.
-export const TTL_SESSION_MS = 15_000;     // prices move: refresh often in session hours
+export const TTL_SESSION_MS = 30_000;     // prices move: refresh often in session hours (130 stocks, so not too often)
 export const TTL_CLOSED_MS = 300_000;     // market closed: prices don't move
 /** A cached quote older than this is flagged stale when a refresh fails. */
 export const STALE_AFTER_MS = 120_000;
 /** getQuotes answers within about this long, with whatever it has. */
 export const DEADLINE_MS = 8_000;
-const CONCURRENCY = 8;
+const CONCURRENCY = 16;
 
 const cache = new SharedCache<Quote>();
 

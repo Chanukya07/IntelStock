@@ -6,7 +6,18 @@ import { LESSON_IDS } from "./lessonMeta";
 import { istDate } from "./marketHours";
 import { rupees } from "./format";
 
-export const START_CASH = 1_000_000;          // ₹10 lakh
+export const START_CASH = 1_000_000;          // ₹10 lakh, the default budget
+/** Players can pick their own starting budget within these limits (whole rupees). */
+export const MIN_BUDGET = 1_000;              // ₹1,000
+export const MAX_BUDGET = 1_000_000_000;      // ₹100 crore
+export const BUDGET_PRESETS = [10_000, 100_000, 1_000_000, 10_000_000] as const;
+
+/** A usable starting budget in whole rupees, or null when out of range or not a number. */
+export function validBudget(n: unknown): number | null {
+  if (typeof n !== "number" || !Number.isFinite(n)) return null;
+  const r = Math.round(n);
+  return r >= MIN_BUDGET && r <= MAX_BUDGET ? r : null;
+}
 export const CHARGE_RATE = 0.001;             // 0.1% per trade, a simple stand-in for real charges
 export const MAX_QTY = 100_000;
 export const DAILY_TRADE_XP_CAP = 3;           // trades per day that earn XP
@@ -37,6 +48,7 @@ export interface Stats {
 export interface GameState {
   version: 1;
   createdAt: number;
+  startCash: number;                       // the budget this game started with
   cash: number;
   holdings: Record<string, Holding>;
   pending: PendingOrder[];
@@ -70,11 +82,13 @@ export interface Note { kind: "xp" | "badge" | "level" | "mission" | "info" | "e
 
 // ---------- setup and persistence ----------
 
-export function initialState(now: number): GameState {
+export function initialState(now: number, budget: number = START_CASH): GameState {
+  const startCash = validBudget(budget) ?? START_CASH;
   return {
     version: 1,
     createdAt: now,
-    cash: START_CASH,
+    startCash,
+    cash: startCash,
     holdings: {},
     pending: [],
     fills: [],
@@ -89,6 +103,18 @@ export function initialState(now: number): GameState {
     stats: { limitPlaced: 0, stopPlaced: 0, amoPlaced: 0, chartsViewed: 0, coachUsed: 0, tradeXpDate: "", tradeXpCount: 0, riskReviews: 0 },
     nextId: 1,
   };
+}
+
+/** True before the first order: changing the budget now loses nothing. */
+export function isUntouched(s: GameState): boolean {
+  return s.fills.length === 0 && s.pending.length === 0 && Object.keys(s.holdings).length === 0;
+}
+
+/** Change the budget of a game with no orders yet. Returns null if orders exist or the budget is invalid. */
+export function withBudget(s: GameState, budget: number): GameState | null {
+  const b = validBudget(budget);
+  if (b == null || !isUntouched(s)) return null;
+  return { ...s, startCash: b, cash: b };
 }
 
 /** Parse saved JSON; anything malformed starts a fresh game. Bad entries inside a good save are dropped. Never throws. */
@@ -149,6 +175,7 @@ export function loadState(raw: string | null, now: number): GameState {
     return {
       ...base,
       createdAt: isFiniteNum(v.createdAt) ? v.createdAt : base.createdAt,
+      startCash: validBudget(v.startCash) ?? START_CASH, // saves from before budgets existed began with ₹10 lakh
       cash: v.cash as number,
       holdings,
       pending: Array.isArray(v.pending) ? v.pending.filter(validPending) : [],
@@ -233,7 +260,7 @@ export function portfolioSummary(s: GameState, quotes: Record<string, Quote>): P
   return {
     holdingsValue: round2(holdingsValue), invested: round2(invested),
     unrealized: round2(holdingsValue - invested), total,
-    returnPct: round2(((total - START_CASH) / START_CASH) * 100), priced,
+    returnPct: round2(((total - s.startCash) / s.startCash) * 100), priced,
   };
 }
 
@@ -439,7 +466,7 @@ function missionHit(id: string, ev: GameEvent): boolean {
 // ---------- tutorial: guided first trade ----------
 
 export const TUTORIAL_STEPS = [
-  { title: "Your first trade", body: "You have ₹10 lakh of practice money. Let's buy your first stock together. Nothing here is real money." },
+  { title: "Your first trade", body: "You have practice money to spend. Let's buy your first stock together. Nothing here is real money." },
   { title: "Pick a company", body: "Open the Market tab and tap a company whose products or services you know. Any stock works for practice." },
   { title: "Place the order", body: "Look at the chart, then enter a small quantity like 5 shares and press Buy." },
   { title: "Check your portfolio", body: "Open the Portfolio tab to see your shares, what you paid and your profit or loss." },
@@ -466,7 +493,7 @@ export const BADGES: BadgeDef[] = [
   { id: "streak7", name: "Habit Builder", icon: "📅", desc: "Play 7 days in a row", xp: 150 },
   { id: "hodl", name: "Steady Hands", icon: "🪨", desc: "Hold a stock for 7 days", xp: 80 },
   { id: "beat_nifty", name: "Beat the Nifty", icon: "🏆", desc: "Beat the Nifty 50's return after 7+ days, with at least half your money in stocks", xp: 120 },
-  { id: "ten_percent", name: "Up 10%", icon: "🚀", desc: "Grow your portfolio to ₹11 lakh", xp: 60 },
+  { id: "ten_percent", name: "Up 10%", icon: "🚀", desc: "Grow your portfolio 10% above your starting budget", xp: 60 },
   { id: "risk_aware", name: "Risk Aware", icon: "📉", desc: "Open your portfolio's risk report", xp: 40 },
   { id: "steady_hand", name: "Balanced Builder", icon: "⚖️", desc: "Finish the risk lesson and hold 3+ stocks with none above 40% of your holdings", xp: 80 },
 ];
@@ -503,7 +530,7 @@ function earnedNow(s: GameState, now: number, market?: { quotes: Record<string, 
   if (market) {
     const sum = portfolioSummary(s, market.quotes);
     if (sum.priced && s.fills.length > 0) {
-      if (sum.total >= START_CASH * 1.1) ids.push("ten_percent");
+      if (sum.total >= s.startCash * 1.1) ids.push("ten_percent");
       const n0 = s.benchmark.niftyStart, n1 = market.index?.price;
       // Only counts with at least half the portfolio in stocks (sitting in cash isn't beating the index)
       // and after the game has run 7+ days, so one lucky day doesn't count.
